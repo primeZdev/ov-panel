@@ -42,6 +42,7 @@ const ActionsDropdown = ({ actions }) => {
               }}
               className={`actions-dropdown-item ${action.className || ''}`}
             >
+              {action.icon && <span className="action-icon">{action.icon}</span>}
               {action.label}
             </button>
           ))}

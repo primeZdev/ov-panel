@@ -8,7 +8,7 @@ function getUsageColor(value) {
   return 'usage-red';
 }
 
-const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, onEdit }) => {
+const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, onEdit, onViewLogs }) => {
   const { t } = useTranslation();
 
   return (
@@ -61,6 +61,7 @@ const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, o
                   <td style={{ textAlign: 'right' }}>
                     <ActionsDropdown
                       actions={[
+                        { label: t('viewLogs'), onClick: () => onViewLogs(node) },
                         { label: t('editButton'), onClick: () => onEdit(node) },
                         { label: t('checkStatus'), onClick: () => onCheckStatus(node.id) },
                         {
