@@ -12,6 +12,7 @@ from backend.node.task import (
     download_ovpn_client_from_node,
     list_nodes_handler,
     get_node_status_handler,
+    get_node_logs_handler,
 )
 
 router = APIRouter(prefix="/nodes", tags=["Nodes"])
@@ -110,4 +111,24 @@ async def delete_node(
     return ResponseModel(
         success=result,
         msg="Node deleted successfully" if result else "Failed to delete node",
+    )
+
+
+@router.get("/{node_id}/logs/", response_model=ResponseModel)
+async def get_node_logs(
+    node_id: int,
+    lines: int = 100,
+    follow: bool = False,
+    level: str = "",
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    if user["type"] != "main_admin":
+        return ResponseModel(success=False, msg="Unauthorized access", data=None)
+
+    logs = await get_node_logs_handler(node_id, db, lines, follow, level)
+    return ResponseModel(
+        success=True,
+        msg="Node logs retrieved successfully",
+        data=logs,
     )
