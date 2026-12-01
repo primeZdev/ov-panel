@@ -153,3 +153,21 @@ class NodeRequests:
         except Exception as e:
             logger.error(f"Error when getting users usage on node {self.address}: {e}")
             return False
+
+    def get_logs(self, lines: int = 100, follow: bool = False, level: str = "") -> dict | bool:
+        api = f"http://{self.address}/sync/logs"
+        try:
+            params = {"lines": lines, "follow": str(follow).lower()}
+            if level:
+                params["level"] = level
+            response = requests.get(api, headers=self.headers, params=params, timeout=30).json()
+            if response.get("success"):
+                return response.get("data")
+            else:
+                logger.error(
+                    f"Failed to get logs from node {self.address}: {response.get('msg')}"
+                )
+                return False
+        except Exception as e:
+            logger.error(f"Error getting logs from node {self.address}: {e}")
+            return False

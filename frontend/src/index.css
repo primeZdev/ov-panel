@@ -594,7 +594,9 @@ td .btn {
 }
 
 .actions-dropdown-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   text-align: left;
   padding: 10px 15px;
@@ -615,6 +617,15 @@ td .btn {
 
 .actions-dropdown-item.danger-action:hover {
   background-color: rgba(166, 61, 42, 0.2);
+}
+
+.action-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 
@@ -1040,6 +1051,194 @@ td .btn {
 }
 
 
+/* --- Logs Modal Styles --- */
+.logs-modal {
+  max-width: 900px;
+  width: 95%;
+  max-height: 90vh;
+}
+
+.logs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 20px 30px;
+  border-bottom: 1px solid var(--border-color);
+  align-items: flex-end;
+}
+
+.toolbar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.toolbar-group label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.toolbar-select {
+  background-color: var(--background-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: 14px;
+  min-width: 130px;
+}
+
+.toolbar-select:focus {
+  outline: none;
+  border-color: var(--accent-color);
+}
+
+.checkbox-group {
+  margin-top: auto;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-color);
+}
+
+/* --- Refresh Button Group --- */
+.refresh-button-group {
+  display: flex;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background-color: var(--background-primary);
+}
+
+.refresh-button-group .btn {
+  border-radius: 0;
+  border: none;
+  border-left: 1px solid var(--border-color);
+  padding: 10px 16px;
+  gap: 6px;
+}
+
+.refresh-button-group .btn:first-child {
+  border-left: none;
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+.refresh-button-group .btn:last-child {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+  padding: 10px 14px;
+}
+
+.refresh-button-group .btn.btn-secondary {
+  background-color: transparent;
+  color: var(--text-secondary);
+}
+
+.refresh-button-group .btn.btn-secondary:hover {
+  background-color: var(--accent-color-transparent);
+  color: var(--accent-color);
+}
+
+.refresh-button-group .btn.btn-secondary.active {
+  background-color: var(--accent-color-transparent);
+  color: var(--accent-color);
+}
+
+.refresh-button-group .btn.auto-refresh-active {
+  background-color: var(--accent-color-transparent);
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+.refresh-button-group .btn .rotate {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.logs-error {
+  padding: 12px 30px;
+  background-color: rgba(166, 61, 42, 0.2);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--danger-color);
+  font-size: 14px;
+}
+
+.logs-container {
+  padding: 20px 30px 30px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background-color: var(--background-primary);
+}
+
+.logs-loading,
+.logs-empty {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 40px;
+}
+
+.logs-content {
+  margin: 0;
+  font-family: 'Monospace', 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-primary);
+}
+
+.log-line {
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(66, 65, 70, 0.3);
+}
+
+.log-line.log-error {
+  color: #ff6b6b;
+}
+
+.log-line.log-warning {
+  color: #ffd93d;
+}
+
+.log-line.log-info {
+  color: #6bcb77;
+}
+
+.log-line.log-debug {
+  color: #4d96ff;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+
 /* --- Admin Cards Styling --- */
 .admin-cards-container {
   display: grid;
@@ -1220,6 +1419,18 @@ td .btn {
     min-width: 0;
     padding: 8px 4px;
     white-space: normal;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .table-container tbody td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-size: 12px;
+    text-transform: uppercase;
+    min-width: 100px;
+    flex-shrink: 0;
   }
 
   .table-container tbody td:last-child {

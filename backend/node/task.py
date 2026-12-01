@@ -190,3 +190,14 @@ async def get_users_used_traffic(node: Node, db: Session) -> dict:
     if not response:
         return {}
     return response.get("users", {})
+
+
+async def get_node_logs_handler(node_id: int, db: Session, lines: int = 100, follow: bool = False, level: str = ""):
+    """Get logs from a node"""
+    node = crud.get_node_by_id(db, node_id)
+    if node:
+        node_requests = NodeRequests(address=node.address, port=node.port, api_key=node.key)
+        logs = node_requests.get_logs(lines=lines, follow=follow, level=level)
+        if logs is not False:
+            return logs
+    return {"lines": [], "total_lines": 0}

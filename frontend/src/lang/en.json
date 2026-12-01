@@ -78,6 +78,13 @@
     "noNodesFound": "No nodes found.",
     "optional": "Optional",
     "deleteNodeConfirm": "Are you sure you want to delete node",
+    "viewLogs": "View Logs",
+    "nodeLogs": "Node Logs",
+    "logLevel": "Log Level",
+    "allLevels": "All Levels",
+    "refreshLogs": "Refresh",
+    "autoRefresh": "Auto Refresh",
+    "lines": "Lines",
     "adminManagement": "Admin Management",
     "addNewAdmin": "Add New Admin",
     "adminsTotal": "Total Admins",
@@ -106,5 +113,9 @@
     "latestVersion": "Latest version",
     "releaseNotes": "Release Notes",
     "dismiss": "Dismiss",
-    "viewRelease": "View Release"
+    "viewRelease": "View Release",
+    "daysRemaining": "{{days}} days remaining",
+    "hoursRemaining": "{{hours}} hours remaining",
+    "expiresToday": "Expires today",
+    "daysAgo": "Expired {{days}} days ago"
 }

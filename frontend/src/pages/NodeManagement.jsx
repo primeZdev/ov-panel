@@ -4,6 +4,7 @@ import apiClient from '../services/api';
 import AddNodeModal from '../components/AddNodeModal';
 import EditNodeModal from '../components/EditNodeModal';
 import NodeTable from '../components/NodeTable';
+import NodeLogsModal from '../components/NodeLogsModal';
 import UserStatCard from '../components/UserStatCard';
 import Pagination from '../components/Pagination';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,9 @@ const NodeManagement = () => {
   const [nodeInfo, setNodeInfo] = useState({});
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isLogsModalOpen, setIsLogsModalOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [selectedNodeForLogs, setSelectedNodeForLogs] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const { t } = useTranslation();
 
@@ -135,10 +138,20 @@ const NodeManagement = () => {
     setIsEditModalOpen(true);
   };
 
+  const handleOpenLogsModal = (node) => {
+    setSelectedNodeForLogs(node);
+    setIsLogsModalOpen(true);
+  };
+
   const handleNodeUpdated = () => {
     setIsEditModalOpen(false);
     setSelectedNode(null);
     fetchNodes();
+  };
+
+  const handleLogsModalClose = () => {
+    setIsLogsModalOpen(false);
+    setSelectedNodeForLogs(null);
   };
 
   return (
@@ -199,6 +212,7 @@ const NodeManagement = () => {
         onDelete={handleDelete}
         onCheckStatus={handleCheckStatus}
         onEdit={handleOpenEditModal}
+        onViewLogs={handleOpenLogsModal}
       />
 
       {isAddModalOpen && (
@@ -213,6 +227,14 @@ const NodeManagement = () => {
           node={selectedNode}
           onClose={() => setIsEditModalOpen(false)}
           onNodeUpdated={handleNodeUpdated}
+        />
+      )}
+
+      {isLogsModalOpen && (
+        <NodeLogsModal
+          node={selectedNodeForLogs}
+          isOpen={isLogsModalOpen}
+          onClose={handleLogsModalClose}
         />
       )}
 

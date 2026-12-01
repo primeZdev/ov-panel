@@ -8,7 +8,7 @@ function getUsageColor(value) {
   return 'usage-red';
 }
 
-const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, onEdit }) => {
+const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, onEdit, onViewLogs }) => {
   const { t } = useTranslation();
 
   return (
@@ -40,27 +40,28 @@ const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, o
               const isActive = info.status === 'active' || info.status === true;
               return (
                 <tr key={node.id}>
-                  <td>{node.name}</td>
-                  <td>{node.address}</td>
-                  <td>{node.protocol}</td>
-                  <td>
+                  <td data-label={t('th_nodeName')}>{node.name}</td>
+                  <td data-label={t('th_address')}>{node.address}</td>
+                  <td data-label={t('th_protocol')}>{node.protocol}</td>
+                  <td data-label={t('th_status')}>
                     <span className={`status-${isActive ? 'active' : 'inactive'}`}>
                       {isActive ? t('status_active') : t('status_inactive')}
                     </span>
                   </td>
-                  <td>
+                  <td data-label={t('cpuUsage', 'CPU')}>
                     {info.cpu_usage !== undefined ? (
                       <span className={getUsageColor(info.cpu_usage)}>{info.cpu_usage + '%'}</span>
                     ) : '-'}
                   </td>
-                  <td>
+                  <td data-label={t('memoryUsage', 'RAM')}>
                     {info.memory_usage !== undefined ? (
                       <span className={getUsageColor(info.memory_usage)}>{info.memory_usage + '%'}</span>
                     ) : '-'}
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td data-label={t('th_actions')} style={{ textAlign: 'right' }}>
                     <ActionsDropdown
                       actions={[
+                        { label: t('viewLogs'), onClick: () => onViewLogs(node) },
                         { label: t('editButton'), onClick: () => onEdit(node) },
                         { label: t('checkStatus'), onClick: () => onCheckStatus(node.id) },
                         {

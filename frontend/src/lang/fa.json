@@ -78,6 +78,13 @@
     "noNodesFound": "هیچ نودی یافت نشد.",
     "optional": "اختیاری",
     "deleteNodeConfirm": "آیا از حذف نود مطمئن هستید؟",
+    "viewLogs": "مشاهده لاگ‌ها",
+    "nodeLogs": "لاگ‌های نود",
+    "logLevel": "سطح لاگ",
+    "allLevels": "همه سطوح",
+    "refreshLogs": "بروزرسانی",
+    "autoRefresh": "بروزرسانی خودکار",
+    "lines": "خطوط",
     "adminManagement": "مدیریت ادمین‌ها",
     "addNewAdmin": "افزودن ادمین جدید",
     "adminsTotal": "کل ادمین‌ها",
@@ -106,5 +113,9 @@
     "latestVersion": "نسخه جدید",
     "releaseNotes": "یادداشت‌های انتشار",
     "dismiss": "بازگشت",
-    "viewRelease": "مشاهده انتشار"
+    "viewRelease": "مشاهده انتشار",
+    "daysRemaining": "{{days}} روز باقی‌مانده",
+    "hoursRemaining": "{{hours}} ساعت باقی‌مانده",
+    "expiresToday": "امروز انقضا می‌یابد",
+    "daysAgo": "{{days}} روز پیش منقضی شده"
 }
