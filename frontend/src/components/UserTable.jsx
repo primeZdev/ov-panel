@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { FiCopy } from 'react-icons/fi';
 import ActionsDropdown from './ActionsDropdown';
+import { formatRelativeTime } from '../utils/dateUtils';
 import './UserTable.css';
 
 const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onResetUsage, getSubscriptionLink }) => {
@@ -16,6 +17,10 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     }
     // For values >= 1 GB, remove trailing zeros
     return gb.toFixed(2).replace(/\.00$/, '').replace(/\.0$/, '');
+  };
+
+  const formatExpiry = (dateString) => {
+    return formatRelativeTime(dateString, t);
   };
 
   const formatTrafficUsage = (used, total) => {
@@ -61,7 +66,7 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     try {
       document.execCommand('copy');
       window.alert(t('copied_subscription_link', 'Subscription link copied!'));
-    } catch (err) {
+    } catch {
       window.alert(t('copy_failed', 'Failed to copy link.'));
     }
     document.body.removeChild(textArea);
@@ -86,15 +91,15 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
           ) : (
             users.map((user) => (
               <tr key={user.name}>
-                <td>{user.name}</td>
-                <td>{new Date(user.expiry_date).toLocaleDateString('en-CA')}</td>
-                <td>{formatTrafficUsage(user.used, user.total)}</td>
-                <td>
+                <td data-label={t('th_username')}>{user.name}</td>
+                <td data-label={t('th_expiryDate')}>{formatExpiry(user.expiry_date)}</td>
+                <td data-label={t('th_totalTraffic')}>{formatTrafficUsage(user.used, user.total)}</td>
+                <td data-label={t('th_status')}>
                   <span className={`status-${user.is_active ? 'active' : 'inactive'}`}>
                     {user.is_active ? t('status_active') : t('status_inactive')}
                   </span>
                 </td>
-                <td>{user.owner}</td>
+                <td data-label={t('th_owner')}>{user.owner}</td>
                 <td style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <ActionsDropdown
                     actions={[

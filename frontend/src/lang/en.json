@@ -113,5 +113,9 @@
     "latestVersion": "Latest version",
     "releaseNotes": "Release Notes",
     "dismiss": "Dismiss",
-    "viewRelease": "View Release"
+    "viewRelease": "View Release",
+    "daysRemaining": "{{days}} days remaining",
+    "hoursRemaining": "{{hours}} hours remaining",
+    "expiresToday": "Expires today",
+    "daysAgo": "Expired {{days}} days ago"
 }

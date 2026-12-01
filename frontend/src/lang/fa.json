@@ -113,5 +113,9 @@
     "latestVersion": "نسخه جدید",
     "releaseNotes": "یادداشت‌های انتشار",
     "dismiss": "بازگشت",
-    "viewRelease": "مشاهده انتشار"
+    "viewRelease": "مشاهده انتشار",
+    "daysRemaining": "{{days}} روز باقی‌مانده",
+    "hoursRemaining": "{{hours}} ساعت باقی‌مانده",
+    "expiresToday": "امروز انقضا می‌یابد",
+    "daysAgo": "{{days}} روز پیش منقضی شده"
 }

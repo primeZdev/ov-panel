@@ -1419,6 +1419,18 @@ td .btn {
     min-width: 0;
     padding: 8px 4px;
     white-space: normal;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .table-container tbody td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-size: 12px;
+    text-transform: uppercase;
+    min-width: 100px;
+    flex-shrink: 0;
   }
 
   .table-container tbody td:last-child {
