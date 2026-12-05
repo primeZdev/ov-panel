@@ -100,7 +100,7 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
                   </span>
                 </td>
                 <td data-label={t('th_owner')}>{user.owner}</td>
-                <td style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <td className="actions-cell" style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
                   <ActionsDropdown
                     actions={[
                       { label: t('editButton'), onClick: () => onEdit(user) },
