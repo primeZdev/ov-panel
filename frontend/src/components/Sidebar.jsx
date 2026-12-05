@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiUsers, FiServer } from 'react-icons/fi';
+import { FiGrid, FiUsers, FiServer, FiShield } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import logoSrc from '../assets/Logo-Landscape-Dark.webp';
@@ -49,7 +49,7 @@ const Sidebar = () => {
             <li>
               <NavLink to="/admins" className="nav-link">
                 <div className="icon-wrapper">
-                  <FiUsers size={22} />
+                  <FiShield size={22} />
                 </div>
                 <span>{t('adminManagement')}</span>
               </NavLink>
