@@ -41,7 +41,7 @@ const SelectNodeForDownloadModal = ({ user, onClose }) => {
       if (!selectedNodeAddress) throw new Error('No node selected for download.');
       const selectedNode = nodes.find(n => n.address === selectedNodeAddress);
       if (!selectedNode) throw new Error('Selected node not found.');
-      downloadUrl = `/nodes/ovpn/${user.uuid}/${selectedNode.id}/`;
+      downloadUrl = `/nodes/ovpn/${user.uuid}/${selectedNode.id}`;
       downloadFileName = `${user.name}-${selectedNode.name}.ovpn`;
 
       const response = await apiClient.get(downloadUrl, { responseType: 'arraybuffer' });

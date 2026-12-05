@@ -41,7 +41,7 @@ const UserManagement = () => {
 
   const fetchSubscriptionSettings = async () => {
     try {
-      const response = await apiClient.get('/server/settings/');
+      const response = await apiClient.get('/server/settings');
       if (response.data.success && response.data.data) {
         setSubscriptionSettings(response.data.data);
       }
