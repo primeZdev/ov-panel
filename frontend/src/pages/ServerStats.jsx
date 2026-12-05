@@ -19,7 +19,7 @@ const formatUptime = (seconds) => {
   return `${d}d ${h}h`;
 };
 
-const StatCard = ({ icon, label, value, subValue, className, color }) => {
+const StatCard = ({ icon, label, value, subValue, className, color, progress }) => {
   return (
     <div className={`stat-card ${className}`}>
       <div className="icon-background" style={{ backgroundColor: color ? `${color}20` : 'var(--accent-color-transparent)' }}>
@@ -29,6 +29,17 @@ const StatCard = ({ icon, label, value, subValue, className, color }) => {
         <span>{label}</span>
         <h3 style={{ color }}>{value}</h3>
         {subValue && <p>{subValue}</p>}
+        {progress !== undefined && (
+          <div className="stat-progress" style={{ marginTop: '8px' }}>
+            <div 
+              className="stat-progress-bar" 
+              style={{ 
+                width: `${Math.min(100, Math.max(0, progress))}%`,
+                backgroundColor: color || 'var(--accent-color)'
+              }} 
+            />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -151,6 +162,7 @@ const ServerStats = () => {
           subValue={t('currentUsage')}
           className="card-orange"
           color="var(--accent-color)"
+          progress={stats.cpu}
         />
         <StatCard
           icon={<BsDeviceSsd className="icon" />}
@@ -159,6 +171,7 @@ const ServerStats = () => {
           subValue={`${formatBytes(stats.memory_used)} / ${formatBytes(stats.memory_total)}`}
           className="card-green"
           color="var(--success-color)"
+          progress={stats.memory_percent}
         />
         <StatCard
           icon={<FiHardDrive className="icon" />}
@@ -167,6 +180,7 @@ const ServerStats = () => {
           subValue={`${formatBytes(stats.disk_used)} / ${formatBytes(stats.disk_total)}`}
           className="card-blue"
           color="var(--info-color)"
+          progress={stats.disk_percent}
         />
         <StatCard
           icon={<FiClock className="icon" />}
