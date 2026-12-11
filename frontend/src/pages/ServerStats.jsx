@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import apiClient from '../services/api';
-import { FiCpu, FiHardDrive, FiClock, FiServer, FiCheckCircle, FiXCircle, FiUsers } from 'react-icons/fi';
+import { FiCpu, FiHardDrive, FiClock, FiServer, FiCheckCircle, FiXCircle, FiUsers, FiDatabase } from 'react-icons/fi';
 import { BsDeviceSsd } from "react-icons/bs";
 import { useTranslation } from 'react-i18next';
+import BackupRestoreModal from '../components/BackupRestore';
 
 const formatBytes = (bytes, decimals = 2) => {
   if (bytes === 0) return '0 Bytes';
@@ -19,9 +20,13 @@ const formatUptime = (seconds) => {
   return `${d}d ${h}h`;
 };
 
-const StatCard = ({ icon, label, value, subValue, className, color, progress }) => {
+const StatCard = ({ icon, label, value, subValue, className, color, progress, onClick, clickable }) => {
   return (
-    <div className={`stat-card ${className}`}>
+    <div 
+      className={`stat-card ${className} ${clickable ? 'clickable' : ''}`}
+      onClick={onClick}
+      style={clickable ? { cursor: 'pointer' } : {}}
+    >
       <div className="icon-background" style={{ backgroundColor: color ? `${color}20` : 'var(--accent-color-transparent)' }}>
         {icon}
       </div>
@@ -50,6 +55,7 @@ const ServerStats = () => {
   const [nodes, setNodes] = useState([]);
   const [nodeInfo, setNodeInfo] = useState({});
   const [users, setUsers] = useState([]);
+  const [showBackupModal, setShowBackupModal] = useState(false);
   const { t } = useTranslation();
 
   const nodeStats = useMemo(() => {
@@ -88,7 +94,7 @@ const ServerStats = () => {
               ? 'active'
               : 'inactive',
           };
-        } catch (error) {
+} catch {
           info[node.id] = { status: 'inactive' };
         }
       }));
@@ -190,6 +196,16 @@ const ServerStats = () => {
           className="card-blue"
           color="var(--info-color)"
         />
+        <StatCard
+          icon={<FiDatabase className="icon" />}
+          label={t('backupRestore')}
+          value={t('manage')}
+          subValue={t('databaseBackups')}
+          className="card-purple"
+          color="#a855f7"
+          onClick={() => setShowBackupModal(true)}
+          clickable
+        />
       </div>
 
       <h3 className="section-title">{t('nodes')}</h3>
@@ -241,6 +257,8 @@ const ServerStats = () => {
           color="var(--danger-color)"
         />
       </div>
+
+      <BackupRestoreModal isOpen={showBackupModal} onClose={() => setShowBackupModal(false)} />
     </div>
   );
 };
