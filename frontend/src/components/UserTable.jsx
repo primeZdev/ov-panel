@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { FiCopy } from 'react-icons/fi';
+import { FiCopy, FiClock, FiHardDrive, FiUser } from 'react-icons/fi';
 import ActionsDropdown from './ActionsDropdown';
 import { formatRelativeTime } from '../utils/dateUtils';
 import './UserTable.css';
@@ -12,16 +12,12 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     const gb = Number(bytes) / 1024 / 1024 / 1024;
     if (!Number.isFinite(gb)) return '-';
 
-    if (gb < 1) {
-      return gb.toFixed(1);
-    }
+    if (gb < 1) return gb.toFixed(1);
     // For values >= 1 GB, remove trailing zeros
     return gb.toFixed(2).replace(/\.00$/, '').replace(/\.0$/, '');
   };
 
-  const formatExpiry = (dateString) => {
-    return formatRelativeTime(dateString, t);
-  };
+  const formatExpiry = (dateString) => formatRelativeTime(dateString, t);
 
   const formatTrafficUsage = (used, total) => {
     const usedText = formatTrafficGB(used);
@@ -32,6 +28,13 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     return `${usedText} / ${totalText} GB`;
   };
 
+  const getTrafficPercent = (used, total) => {
+    const usedNumber = Number(used);
+    const totalNumber = Number(total);
+    if (!Number.isFinite(usedNumber) || !Number.isFinite(totalNumber) || totalNumber <= 0) return 0;
+    return Math.min(100, Math.max(0, (usedNumber / totalNumber) * 100));
+  };
+
   const handleCopyLink = (user) => {
     if (!getSubscriptionLink) return;
     const link = getSubscriptionLink(user) || '';
@@ -39,9 +42,7 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(link).then(() => {
         window.alert(t('copied_subscription_link', 'Subscription link copied!'));
-      }).catch(() => {
-        fallbackCopyTextToClipboard(link);
-      });
+      }).catch(() => fallbackCopyTextToClipboard(link));
     } else {
       fallbackCopyTextToClipboard(link);
     }
@@ -52,15 +53,7 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     const textArea = document.createElement('textarea');
     textArea.value = text;
     textArea.style.position = 'fixed';
-    textArea.style.top = 0;
-    textArea.style.left = 0;
-    textArea.style.width = '2em';
-    textArea.style.height = '2em';
-    textArea.style.padding = 0;
-    textArea.style.border = 'none';
-    textArea.style.outline = 'none';
-    textArea.style.boxShadow = 'none';
-    textArea.style.background = 'transparent';
+    textArea.style.opacity = '0';
     document.body.appendChild(textArea);
     textArea.select();
     try {
@@ -72,70 +65,74 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     document.body.removeChild(textArea);
   }
 
+  if (users.length === 0) {
+    return <div className="entity-empty-state table-container"><p>{t('noUsersFound')}</p></div>;
+  }
+
   return (
-    <div className="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th>{t('th_username')}</th>
-            <th>{t('th_expiryDate')}</th>
-            <th>{t('th_totalTraffic')}</th>
-            <th>{t('th_status')}</th>
-            <th>{t('th_owner')}</th>
-            <th>{t('th_actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.length === 0 ? (
-            <tr><td colSpan="6" style={{ textAlign: 'center' }}>{t('noUsersFound')}</td></tr>
-          ) : (
-            users.map((user) => (
-              <tr key={user.name}>
-                <td data-label={t('th_username')}>{user.name}</td>
-                <td data-label={t('th_expiryDate')}>{formatExpiry(user.expiry_date)}</td>
-                <td data-label={t('th_totalTraffic')}>{formatTrafficUsage(user.used, user.total)}</td>
-                <td data-label={t('th_status')}>
-                  <span className={`status-${user.is_active ? 'active' : 'inactive'}`}>
-                    {user.is_active ? t('status_active') : t('status_inactive')}
-                  </span>
-                </td>
-                <td data-label={t('th_owner')}>{user.owner}</td>
-                <td className="actions-cell" style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
-                  <ActionsDropdown
-                    actions={[
-                      { label: t('editButton'), onClick: () => onEdit(user) },
-                      { label: t('downloadButton'), onClick: () => onDownload(user) },
-                      {
-                        label: t('resetUsageButton', 'Reset Usage'),
-                        onClick: () => onResetUsage && onResetUsage(user),
-                        className: 'secondary-action',
-                      },
-                      {
-                        label: user.is_active ? t('deactivateButton', 'Deactivate') : t('activateButton', 'Activate'),
-                        onClick: () => onToggleStatus(user),
-                        className: user.is_active ? 'warning-action' : 'success-action',
-                      },
-                      {
-                        label: t('deleteButton'),
-                        onClick: () => onDelete(user.uuid, user.name),
-                        className: 'danger-action',
-                      },
-                    ]}
-                  />
-                  <button
-                    className="icon-btn btn-copy"
-                    title={t('copySubscriptionLink', 'Copy Link')}
-                    onClick={() => handleCopyLink(user)}
-                    style={{ background: 'none', border: 'none', padding: 0, marginLeft: 6, cursor: 'pointer' }}
-                  >
-                    <FiCopy style={{ fontSize: 20, color: '#90caf9' }} />
-                  </button>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+    <div className="entity-cards-container">
+      {users.map((user) => {
+        const trafficPercent = getTrafficPercent(user.used, user.total);
+        return (
+          <article className="entity-card user-card" key={user.name}>
+            <div className="entity-card-header">
+              <div className="entity-avatar user-avatar"><FiUser size={22} /></div>
+              <div className="entity-heading">
+                <h3>{user.name}</h3>
+                <span className={`entity-status status-${user.is_active ? 'active' : 'inactive'}`}>
+                  {user.is_active ? t('status_active') : t('status_inactive')}
+                </span>
+              </div>
+            </div>
+
+            <div className="entity-details">
+              <div className="entity-detail">
+                <FiClock size={16} />
+                <span className="detail-label">{t('th_expiryDate')}</span>
+                <strong>{formatExpiry(user.expiry_date)}</strong>
+              </div>
+              <div className="entity-detail">
+                <FiUser size={16} />
+                <span className="detail-label">{t('th_owner')}</span>
+                <strong>{user.owner || '-'}</strong>
+              </div>
+            </div>
+
+            <div className="entity-usage-block">
+              <div className="entity-usage-heading">
+                <span><FiHardDrive size={15} /> {t('th_totalTraffic')}</span>
+                <strong>{formatTrafficUsage(user.used, user.total)}</strong>
+              </div>
+              <div className="usage-progress-track">
+                <div
+                  className={`usage-progress-bar ${trafficPercent >= 90 ? 'danger' : trafficPercent >= 70 ? 'warning' : ''}`}
+                  style={{ width: `${trafficPercent}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="entity-card-actions">
+              <button
+                className="entity-secondary-action btn-copy"
+                title={t('copySubscriptionLink', 'Copy Link')}
+                onClick={() => handleCopyLink(user)}
+              >
+                <FiCopy size={16} />
+                <span>{t('copySubscriptionLink', 'Copy Link')}</span>
+              </button>
+              <ActionsDropdown
+                actions={[
+                  { label: t('editButton'), onClick: () => onEdit(user) },
+                  { label: t('downloadButton'), onClick: () => onDownload(user) },
+                  { label: t('resetUsageButton', 'Reset Usage'), onClick: () => onResetUsage && onResetUsage(user), className: 'secondary-action' },
+                  { label: user.is_active ? t('deactivateButton', 'Deactivate') : t('activateButton', 'Activate'), onClick: () => onToggleStatus(user), className: user.is_active ? 'warning-action' : 'success-action' },
+                  { label: t('deleteButton'), onClick: () => onDelete(user.uuid, user.name), className: 'danger-action' },
+                ]}
+              />
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 };
