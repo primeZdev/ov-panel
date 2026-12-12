@@ -19,12 +19,12 @@ class UpdateUser(BaseModel):
 
 
 class NodeCreate(BaseModel):
-    name: str = Field(max_length=10)
-    address: str
-    tunnel_address: str = Field(default=None)
+    name: str = Field(min_length=1, max_length=10)
+    address: str = Field(min_length=1)
+    tunnel_address: Optional[str] = None
     protocol: str = Field(default="tcp")
-    ovpn_port: int = Field(default=1194)
-    port: int
+    ovpn_port: int = Field(default=1194, ge=1, le=65535)
+    port: int = Field(gt=0, le=65535)
     key: str = Field(min_length=10, max_length=40)
     status: bool = Field(default=True)
     set_new_setting: bool = Field(default=False)

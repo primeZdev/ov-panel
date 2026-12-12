@@ -9,6 +9,13 @@ from backend.db.models import Node
 
 
 async def add_node_handler(request: NodeCreate, db: Session) -> bool:
+    if not request.status:
+        crud.create_node(db, request)
+        logger.info(
+            f"Node disabled and added successfully: {request.address}:{request.port}"
+        )
+        return True
+
     new_node = NodeRequests(
         request.address,
         request.port,
@@ -22,26 +29,32 @@ async def add_node_handler(request: NodeCreate, db: Session) -> bool:
         crud.create_node(db, request)
         logger.info(f"Node added successfully: {request.address}:{request.port}")
         return True
-    else:
-        logger.warning(f"Failed to add node: {request.address}:{request.port}")
-        return False
+
+    logger.warning(f"Failed to add node: {request.address}:{request.port}")
+    return False
 
 
 async def update_node_handler(node_id: int, request: NodeCreate, db: Session) -> bool:
-    """Update a node"""
+    """Update a node locally and synchronize every node, including disabled nodes."""
     crud.update_node(db, node_id, request)
-    restart_node = NodeRequests(
+
+    synchronized = NodeRequests(
         address=request.address,
         port=request.port,
         api_key=request.key,
         tunnel_address=request.tunnel_address,
         protocol=request.protocol,
         ovpn_port=request.ovpn_port,
-        set_new_setting=True,
+        set_new_setting=request.set_new_setting,
     ).check_node()
 
-    logger.info(f"Node updated successfully: {request.address}:{request.port}")
-    return restart_node
+    if synchronized:
+        logger.info(f"Node updated successfully: {request.address}:{request.port}")
+    else:
+        logger.warning(
+            f"Node saved but could not synchronize: {request.address}:{request.port}"
+        )
+    return True
 
 
 async def delete_node_handler(node_id: int, db: Session) -> bool:
@@ -76,9 +89,17 @@ async def list_nodes_handler(db: Session) -> list:
 
 
 async def get_node_status_handler(node_id: int, db: Session):
-    """Get the status of a node"""
+    """Get the status of an enabled node."""
     node = crud.get_node_by_id(db, node_id)
     if node:
+        if not node.status:
+            return {
+                "address": node.address,
+                "port": node.port,
+                "status": "inactive",
+                "node_info": {},
+            }
+
         node_status = NodeRequests(
             address=node.address, port=node.port, api_key=node.key
         ).get_node_info()
@@ -92,30 +113,28 @@ async def get_node_status_handler(node_id: int, db: Session):
         return {
             "address": node.address,
             "port": node.port,
-            "status": "active" if node.status else "inactive",
+            "status": "active",
             "node_info": node_status,
         }
     return None
 
 
 async def create_user_on_all_nodes(name: str, db: Session):
-    """Create a user on all nodes"""
+    """Create a user on every node, including disabled nodes."""
     nodes = crud.get_all_nodes(db)
-    if nodes:
-        for node in nodes:
-            node_requests = NodeRequests(
-                address=node.address, port=node.port, api_key=node.key
+    for node in nodes:
+        node_requests = NodeRequests(
+            address=node.address, port=node.port, api_key=node.key
+        )
+        if node_requests.check_node():
+            node_requests.create_user(f"{name}-{node.name}")
+            logger.info(
+                f"User '{name}-{node.name}' created on node {node.address}:{node.port}"
             )
-            node_status = node_requests.check_node()
-            if node_status:
-                node_requests.create_user(f"{name}-{node.name}")
-                logger.info(
-                    f"User '{name}-{node.name}' created on node {node.address}:{node.port}"
-                )
-            else:
-                logger.warning(
-                    f"Failed to create user '{name}-{node.name}' on node {node.address}:{node.port}"
-                )
+        else:
+            logger.warning(
+                f"Failed to create user '{name}-{node.name}' on node {node.address}:{node.port}"
+            )
 
 
 async def change_user_status_on_all_nodes(
@@ -124,31 +143,30 @@ async def change_user_status_on_all_nodes(
     nodes = crud.get_all_nodes(db)
     crud.change_user_status(db, uuid, status)
 
-    if nodes:
-        for node in nodes:
-            node_request = NodeRequests(
-                address=node.address, port=node.port, api_key=node.key
+    for node in nodes:
+        node_request = NodeRequests(
+            address=node.address, port=node.port, api_key=node.key
+        )
+        if node_request.check_node():
+            node_request.change_user_status(f"{name}-{node.name}", status)
+            logger.info(
+                f"User '{name}-{node.name}' changed status on node {node.address}:{node.port}"
             )
-            node_status = node_request.check_node()
-            if node_status:
-                node_request.change_user_status(f"{name}-{node.name}", status)
-                logger.info(
-                    f"User '{name}-{node.name}' changed status on node {node.address}:{node.port}"
-                )
-            else:
-                logger.warning(
-                    f"Failed to chang user status '{name}-{node.name}' on node {node.address}:{node.port}"
-                )
+        else:
+            logger.warning(
+                f"Failed to change user status '{name}-{node.name}' on node {node.address}:{node.port}"
+            )
 
 
 async def download_ovpn_client_from_node(
     uuid: str, node_id: int, db: Session
 ) -> Response | None:
-    """Download OVPN client from a node"""
+    """Download an OVPN client from an enabled node."""
     node = crud.get_node_by_id(db, node_id)
     user = crud.get_user_by_uuid(db, uuid)
-    if not node or not user:
+    if not node or not node.status or not user:
         return None
+
     result = NodeRequests(
         address=node.address, port=node.port, api_key=node.key
     ).download_ovpn_client(f"{user.name}-{node.name}")
@@ -161,29 +179,26 @@ async def download_ovpn_client_from_node(
 
 
 async def delete_user_on_all_nodes(name: str, db: Session) -> bool:
-    """Delete a user from all nodes"""
+    """Delete a user from every node, including disabled nodes."""
     nodes = crud.get_all_nodes(db)
-    if nodes:
-        for node in nodes:
-            node_requests = NodeRequests(
-                address=node.address, port=node.port, api_key=node.key
+    for node in nodes:
+        node_requests = NodeRequests(
+            address=node.address, port=node.port, api_key=node.key
+        )
+        if node_requests.check_node():
+            node_requests.delete_user(f"{name}-{node.name}")
+            logger.info(
+                f"User '{name}-{node.name}' deleted on node {node.address}:{node.port}"
             )
-            node_status = node_requests.check_node()
-            if node_status:
-                node_requests.delete_user(f"{name}-{node.name}")
-                logger.info(
-                    f"User '{name}-{node.name}' deleted on node {node.address}:{node.port}"
-                )
-            else:
-                logger.warning(
-                    f"Failed to delete user '{name}-{node.name}' on node {node.address}:{node.port}"
-                )
-        return True
-    return False
+        else:
+            logger.warning(
+                f"Failed to delete user '{name}-{node.name}' on node {node.address}:{node.port}"
+            )
+    return bool(nodes)
 
 
 async def get_users_used_traffic(node: Node, db: Session) -> dict:
-    """Geting users usage on node"""
+    """Get user usage from a node regardless of enabled state."""
     node_requests = NodeRequests(address=node.address, port=node.port, api_key=node.key)
     response = node_requests.get_users_usage()
 
@@ -192,11 +207,15 @@ async def get_users_used_traffic(node: Node, db: Session) -> dict:
     return response.get("users", {})
 
 
-async def get_node_logs_handler(node_id: int, db: Session, lines: int = 100, follow: bool = False, level: str = ""):
-    """Get logs from a node"""
+async def get_node_logs_handler(
+    node_id: int, db: Session, lines: int = 100, follow: bool = False, level: str = ""
+):
+    """Get logs from any node, including disabled nodes."""
     node = crud.get_node_by_id(db, node_id)
     if node:
-        node_requests = NodeRequests(address=node.address, port=node.port, api_key=node.key)
+        node_requests = NodeRequests(
+            address=node.address, port=node.port, api_key=node.key
+        )
         logs = node_requests.get_logs(lines=lines, follow=follow, level=level)
         if logs is not False:
             return logs

@@ -64,7 +64,7 @@ async def download_ovpn(
     if not user:
         raise HTTPException(status_code=404)
     node_obj = crud.get_node_by_name(db, node_name)
-    if not node_obj:
+    if not node_obj or not node_obj.status:
         raise HTTPException(status_code=404)
     response = await download_ovpn_client_from_node(user.uuid, node_obj.id, db)
     if not response:

@@ -55,6 +55,7 @@ const EditNodeModal = ({ node, onClose, onNodeUpdated }) => {
       ovpn_port: Number(formData.ovpn_port),
       port: Number(formData.port),
       status: Boolean(formData.status),
+      set_new_setting: Boolean(formData.status && formData.set_new_setting),
     };
 
     try {
@@ -132,9 +133,25 @@ const EditNodeModal = ({ node, onClose, onNodeUpdated }) => {
             <label htmlFor="edit-key">{t('key')}</label>
             <input type="text" id="edit-key" name="key" value={formData.key} onChange={handleChange} required />
           </div>
-          <div className="input-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-            <input type="checkbox" id="edit-status" name="status" checked={formData.status} onChange={handleChange} />
-            <label htmlFor="edit-status" style={{ marginBottom: 0 }}>{t('status_active')}</label>
+          <div className="node-enable-row">
+            <div>
+              <span className="node-enable-title">{t('status_active')}</span>
+              <span className="node-enable-description">
+                {formData.status ? t('nodeEnabledDescription', 'Node is enabled') : t('nodeDisabledDescription', 'Node is disabled')}
+              </span>
+            </div>
+            <label className="node-switch" htmlFor="edit-status">
+              <input
+                type="checkbox"
+                id="edit-status"
+                name="status"
+                checked={formData.status}
+                onChange={handleChange}
+              />
+              <span className="node-switch-track" aria-hidden="true">
+                <span className="node-switch-thumb" />
+              </span>
+            </label>
           </div>
 
           <div className="modal-footer">

@@ -198,6 +198,7 @@ def update_node(db: Session, node_id: int, request: NodeCreate):
         raise HTTPException(status_code=404, detail="Node not found")
 
     node.name = request.name
+    node.address = request.address
     node.tunnel_address = request.tunnel_address
     node.ovpn_port = request.ovpn_port
     node.protocol = request.protocol
@@ -229,3 +230,7 @@ def get_settings(db: Session):
         db.refresh(settings)
 
     return settings
+
+
+def get_enabled_nodes(db: Session):
+    return db.query(Node).filter(Node.status.is_(True)).all()
