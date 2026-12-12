@@ -18,7 +18,9 @@ async def enforce_user_limits():
 
         for user in users_to_disable:
             user.is_active = False
-            await change_user_status_on_all_nodes(uuid=user.uuid, name=user.name, status=False, db=db)
+            await change_user_status_on_all_nodes(
+                uuid=user.uuid, name=user.name, status=False, db=db
+            )
             await asyncio.sleep(0.5)
 
         db.commit()
