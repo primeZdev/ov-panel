@@ -16,7 +16,9 @@ const SelectNodeForDownloadModal = ({ user, onClose }) => {
       try {
         const response = await apiClient.get('/nodes/');
         if (response.data.success && response.data.data) {
-          const available = response.data.data.filter(node => node.status);
+          const available = response.data.data.filter(node =>
+            node.status === 'active' || node.status === true
+          );
           setNodes(available);
           if (available.length > 0) setSelectedNodeAddress(available[0].address);
         }
