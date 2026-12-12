@@ -13,6 +13,9 @@
     <a href="https://t.me/primezdev" target="_blank">
       <img src="https://img.shields.io/badge/Telegram-Channel-blue?style=for-the-badge&logo=telegram" alt="Telegram Channel">
     </a>
+    <a href="https://github.com/primeZdev/ov-panel/releases/latest" target="_blank">
+      <img alt="Latest Release" src="https://img.shields.io/github/v/release/primeZdev/ov-panel?style=for-the-badge&logo=github&label=Release" />
+    </a>
   </p>
 </div>
 
@@ -30,12 +33,18 @@ It’s designed for both beginners and system administrators who want a minimal 
 
 ## ✨ Features
 
-- 🧠 Simple and intuitive dashboard  
-- ⚙️ User and connection management  
-- 🔑 Auto user creation with configuration export  
-- 🧩 Supports multiple OpenVPN servers (Node)  
-- 🔒 JWT-based authentication  
-- 🌐 API-ready for automation  
+- Real-time dashboard with user, node, traffic, and server statistics
+- Complete user management: create, edit, activate/deactivate, delete, and reset usage
+- Generate and copy subscription links for users
+- Download and export user OpenVPN configurations
+- Add and manage multiple OpenVPN nodes
+- Monitor node status, CPU, RAM, protocol, and connection details
+- View node logs and check node availability
+- Multi-admin management with individual user counts
+- Database backup creation, restore, upload, and deletion
+- Manage panel settings and subscription configuration
+- REST API support for automation and integrations
+- English and Persian interface with RTL support
 
 - <div align="left">
   <a href="https://primezdev.github.io/ov-doc/" target="_blank">
@@ -45,16 +54,18 @@ It’s designed for both beginners and system administrators who want a minimal 
 
 ---
 
-## ⚡ Quick Installation OV-Panel
+## 🖥️ Install OV-Panel
 
 You can install OV-Panel on a fresh Ubuntu/Debian system with a single command:
 
 ```bash
 bash <(curl -s https://raw.githubusercontent.com/primeZdev/ov-panel/main/install.sh)
 ```
-## ⚡ Quick Installation OV-Node
+
+## 📦 Install OV-Node
 
 You can install OV-Node on a fresh Ubuntu/Debian system with a single command:
+
 ```bash
 bash <(curl -s https://raw.githubusercontent.com/primeZdev/ov-node/main/install.sh)
 ```
