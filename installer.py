@@ -115,7 +115,8 @@ def show_menu():
         ("2", "Update", Fore.CYAN),
         ("3", "Restart", Fore.BLUE),
         ("4", "Uninstall", Fore.RED),
-        ("5", "Exit", Fore.YELLOW),
+        ("5", "Edit .env", Fore.YELLOW),
+        ("6", "Exit", Fore.YELLOW),
     ]
 
     for num, desc, color in options:
@@ -129,11 +130,11 @@ def ask_choice():
         try:
             choice = input(f"{Fore.YELLOW}Enter your choice: {Style.RESET_ALL}")
 
-            if choice in ["1", "2", "3", "4", "5"]:
+            if choice in ["1", "2", "3", "4", "5", "6"]:
                 return choice
             else:
                 print(
-                    f"\n{Fore.RED}Invalid choice. Please enter a number between 1-5{Style.RESET_ALL}"
+                    f"\n{Fore.RED}Invalid choice. Please enter a number between 1-6{Style.RESET_ALL}"
                 )
                 time.sleep(2)
                 show_menu()
@@ -456,6 +457,42 @@ def stop_service() -> None:
     subprocess.run(["sudo", "systemctl", "reset-failed"], stderr=subprocess.DEVNULL)
 
 
+def edit_env():
+    install_dir = "/opt/ov-panel"
+    env_file = os.path.join(install_dir, ".env")
+    
+    if not os.path.exists(env_file):
+        subprocess.run("clear")
+        print(f"\n{Fore.RED}.env file not found! Panel may not be installed.{Style.RESET_ALL}")
+        try:
+            input(f"\n{Fore.YELLOW}Press Enter to return to menu...{Style.RESET_ALL}")
+        except KeyboardInterrupt:
+            print(f"\n\n{Fore.GREEN}Thank you for using OV-Panel!{Style.RESET_ALL}\n")
+            sys.exit(0)
+        main_menu()
+        return
+    
+    editor = os.environ.get("EDITOR", "nano")
+    print(f"\n{Fore.YELLOW}Opening .env with {editor}...{Style.RESET_ALL}")
+    subprocess.run([editor, env_file])
+    
+    # Ask to restart
+    restart = input(f"\n{Fore.YELLOW}Restart panel to apply changes? (y/n): {Style.RESET_ALL}").strip().lower()
+    if restart in ["y", "yes"]:
+        print(f"\n{Fore.YELLOW}Restarting panel...{Style.RESET_ALL}")
+        subprocess.run(["systemctl", "restart", "ov-panel"], check=True)
+        print(f"{Fore.GREEN}Panel restarted. Changes applied.{Style.RESET_ALL}")
+    else:
+        print(f"{Fore.YELLOW}Remember to restart panel for changes to take effect.{Style.RESET_ALL}")
+    
+    try:
+        input(f"\n{Fore.YELLOW}Press Enter to return to menu...{Style.RESET_ALL}")
+    except KeyboardInterrupt:
+        print(f"\n\n{Fore.GREEN}Thank you for using OV-Panel!{Style.RESET_ALL}\n")
+        sys.exit(0)
+    main_menu()
+
+
 def main_menu():
     try:
         show_menu()
@@ -470,6 +507,8 @@ def main_menu():
         elif choice == "4":
             remove_panel()
         elif choice == "5":
+            edit_env()
+        elif choice == "6":
             print(f"\n{Fore.GREEN}Thank you for using OV-Panel!{Style.RESET_ALL}\n")
             sys.exit()
     except KeyboardInterrupt:
