@@ -73,12 +73,20 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     <div className="entity-cards-container">
       {users.map((user) => {
         const trafficPercent = getTrafficPercent(user.used, user.total);
+        const isOnline = user.is_online === true;
         return (
           <article className="entity-card user-card" key={user.name}>
             <div className="entity-card-header">
               <div className="entity-avatar user-avatar"><FiUser size={22} /></div>
               <div className="entity-heading">
-                <h3>{user.name}</h3>
+                <h3>
+                  <span
+                    className={isOnline ? 'user-online-dot' : 'user-offline-dot'}
+                    title={isOnline ? 'Online' : 'Offline'}
+                    aria-label={isOnline ? 'Online' : 'Offline'}
+                  />
+                  <span className="user-name-text">{user.name}</span>
+                </h3>
                 <span className={`entity-status status-${user.is_active ? 'active' : 'inactive'}`}>
                   {user.is_active ? t('status_active') : t('status_inactive')}
                 </span>

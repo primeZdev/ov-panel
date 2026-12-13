@@ -4,7 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from backend.operations.daily_checks import enforce_user_limits
+from backend.operations.daily_checks import (
+    enforce_user_limits,
+    get_online_user_names,
+)
 from backend.schema.output import ResponseModel, Users
 from backend.schema._input import CreateUser, UpdateUser
 from backend.db.engine import get_db
@@ -25,6 +28,9 @@ async def get_all_users(
     if user["type"] == "main_admin":
         all_users = crud.get_all_users(db)
         users_list = [Users.from_orm(user) for user in all_users]
+        online_users = get_online_user_names()
+        for user in users_list:
+            user.is_online = user.name in online_users
         return ResponseModel(
             success=True,
             msg="Users retrieved successfully",
@@ -34,6 +40,9 @@ async def get_all_users(
     elif user["type"] == "admin":
         admin_users = crud.get_users_by_admin(db, admin_username=user["username"])
         users_list = [Users.from_orm(u) for u in admin_users]
+        online_users = get_online_user_names()
+        for user in users_list:
+            user.is_online = user.name in online_users
         return ResponseModel(
             success=True,
             msg="Users retrieved successfully",

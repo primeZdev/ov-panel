@@ -12,6 +12,7 @@ class ResponseModel(BaseModel):
 class Users(BaseModel):
     name: str
     is_active: bool
+    is_online: bool = False
     total: Optional[float] = None
     used: Optional[float] = None
     expiry_date: date
