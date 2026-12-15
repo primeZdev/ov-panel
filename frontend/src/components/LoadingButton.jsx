@@ -1,16 +1,13 @@
-import React from 'react';
-
-const LoadingButton = ({ isLoading, onClick, className, children }) => {
+const LoadingButton = ({ isLoading, onClick, className = '', children, type = 'button', disabled = false, ...rest }) => {
   return (
     <button
+      type={type}
       onClick={onClick}
       className={`btn ${className}`}
-      disabled={isLoading}
-      style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      disabled={isLoading || disabled}
+      {...rest}
     >
-      {isLoading && (
-        <div className="spinner" style={{ marginRight: '8px' }}></div>
-      )}
+      {isLoading && <span className="spinner" aria-hidden="true" />}
       {children}
     </button>
   );

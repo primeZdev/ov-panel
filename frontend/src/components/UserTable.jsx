@@ -1,19 +1,31 @@
 import { useTranslation } from 'react-i18next';
-import { FiCopy, FiClock, FiHardDrive, FiUser } from 'react-icons/fi';
 import ActionsDropdown from './ActionsDropdown';
 import { formatRelativeTime } from '../utils/dateUtils';
-import './UserTable.css';
+import { useToast } from './ui/feedback-context';
+import {
+  CopyIcon,
+  ClockIcon,
+  DiskIcon,
+  UserIcon,
+  EditIcon,
+  DownloadIcon,
+  ResetIcon,
+  PowerOnIcon,
+  PowerOffIcon,
+  DeleteIcon,
+  UsersIcon,
+  SearchIcon,
+} from './ui/Icons';
 
-const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onResetUsage, getSubscriptionLink }) => {
+const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onResetUsage, getSubscriptionLink, hasSearch }) => {
   const { t } = useTranslation();
+  const toast = useToast();
 
   const formatTrafficGB = (bytes) => {
     if (bytes === null || bytes === undefined) return '-';
     const gb = Number(bytes) / 1024 / 1024 / 1024;
     if (!Number.isFinite(gb)) return '-';
-
     if (gb < 1) return gb.toFixed(1);
-    // For values >= 1 GB, remove trailing zeros
     return gb.toFixed(2).replace(/\.00$/, '').replace(/\.0$/, '');
   };
 
@@ -35,20 +47,23 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     return Math.min(100, Math.max(0, (usedNumber / totalNumber) * 100));
   };
 
-  const handleCopyLink = (user) => {
+  const copyLink = (user) => {
     if (!getSubscriptionLink) return;
     const link = getSubscriptionLink(user) || '';
-
+    if (!link) {
+      toast.error(t('copy_failed'));
+      return;
+    }
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(link).then(() => {
-        window.alert(t('copied_subscription_link', 'Subscription link copied!'));
-      }).catch(() => fallbackCopyTextToClipboard(link));
+      navigator.clipboard
+        .writeText(link)
+        .then(() => toast.success(t('copied_subscription_link')))
+        .catch(() => fallbackCopyTextToClipboard(link));
     } else {
       fallbackCopyTextToClipboard(link);
     }
   };
 
-  // Fallback for insecure context (http)
   function fallbackCopyTextToClipboard(text) {
     const textArea = document.createElement('textarea');
     textArea.value = text;
@@ -58,15 +73,21 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
     textArea.select();
     try {
       document.execCommand('copy');
-      window.alert(t('copied_subscription_link', 'Subscription link copied!'));
+      toast.success(t('copied_subscription_link'));
     } catch {
-      window.alert(t('copy_failed', 'Failed to copy link.'));
+      toast.error(t('copy_failed'));
     }
     document.body.removeChild(textArea);
   }
 
   if (users.length === 0) {
-    return <div className="entity-empty-state table-container"><p>{t('noUsersFound')}</p></div>;
+    return (
+      <div className="entity-empty-state">
+        <span className="empty-icon">{hasSearch ? <SearchIcon size={18} /> : <UsersIcon size={18} />}</span>
+        <h4>{hasSearch ? t('noSearchResults') : t('noUsersFound')}</h4>
+        <p>{hasSearch ? t('noSearchResultsHint') : t('noUsersFoundHint')}</p>
+      </div>
+    );
   }
 
   return (
@@ -74,16 +95,23 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
       {users.map((user) => {
         const trafficPercent = getTrafficPercent(user.used, user.total);
         const isOnline = user.is_online === true;
+        const expiryText = formatExpiry(user.expiry_date);
+        const expiryDate = user.expiry_date ? new Date(user.expiry_date) : null;
+        const daysLeft = expiryDate && !Number.isNaN(expiryDate.getTime())
+          ? Math.ceil((expiryDate - new Date()) / 86400000)
+          : null;
+        const expiryTone = daysLeft !== null && daysLeft <= 0 ? 'is-expired' : daysLeft !== null && daysLeft <= 3 ? 'is-soon' : '';
+
         return (
           <article className="entity-card user-card" key={user.name}>
             <div className="entity-card-header">
-              <div className="entity-avatar user-avatar"><FiUser size={22} /></div>
+              <div className="entity-avatar user-avatar"><UserIcon size={18} /></div>
               <div className="entity-heading">
                 <h3>
                   <span
                     className={isOnline ? 'user-online-dot' : 'user-offline-dot'}
-                    title={isOnline ? 'Online' : 'Offline'}
-                    aria-label={isOnline ? 'Online' : 'Offline'}
+                    title={isOnline ? t('status_online') : t('status_offline')}
+                    aria-label={isOnline ? t('status_online') : t('status_offline')}
                   />
                   <span className="user-name-text">{user.name}</span>
                 </h3>
@@ -95,23 +123,23 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
 
             <div className="entity-details">
               <div className="entity-detail">
-                <FiClock size={16} />
-                <span className="detail-label">{t('th_expiryDate')}</span>
-                <strong>{formatExpiry(user.expiry_date)}</strong>
+                <span className="entity-detail-top"><ClockIcon size={14} /> {t('th_expiryDate')}</span>
+                <strong className={expiryTone} title={expiryDate && !Number.isNaN(expiryDate.getTime()) ? expiryDate.toLocaleDateString('en-CA') : expiryText}>
+                  {expiryText}
+                </strong>
               </div>
               <div className="entity-detail">
-                <FiUser size={16} />
-                <span className="detail-label">{t('th_owner')}</span>
-                <strong>{user.owner || '-'}</strong>
+                <span className="entity-detail-top"><UserIcon size={14} /> {t('th_owner')}</span>
+                <strong dir="auto">{user.owner || '-'}</strong>
               </div>
             </div>
 
             <div className="entity-usage-block">
               <div className="entity-usage-heading">
-                <span><FiHardDrive size={15} /> {t('th_totalTraffic')}</span>
-                <strong>{formatTrafficUsage(user.used, user.total)}</strong>
+                <span><DiskIcon size={14} /> {t('th_totalTraffic')}</span>
+                <strong dir="ltr">{formatTrafficUsage(user.used, user.total)}</strong>
               </div>
-              <div className="usage-progress-track">
+              <div className="usage-progress-track" role="progressbar" aria-valuenow={Math.round(trafficPercent)} aria-valuemin={0} aria-valuemax={100}>
                 <div
                   className={`usage-progress-bar ${trafficPercent >= 90 ? 'danger' : trafficPercent >= 70 ? 'warning' : ''}`}
                   style={{ width: `${trafficPercent}%` }}
@@ -121,20 +149,27 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
 
             <div className="entity-card-actions">
               <button
+                type="button"
                 className="entity-secondary-action btn-copy"
-                title={t('copySubscriptionLink', 'Copy Link')}
-                onClick={() => handleCopyLink(user)}
+                title={t('copySubscriptionLink')}
+                onClick={() => copyLink(user)}
               >
-                <FiCopy size={16} />
-                <span>{t('copySubscriptionLink', 'Copy Link')}</span>
+                <CopyIcon size={15} />
+                <span>{t('copySubscriptionLink')}</span>
               </button>
               <ActionsDropdown
+                label={`${t('actionsFor', 'Actions for')} ${user.name}`}
                 actions={[
-                  { label: t('editButton'), onClick: () => onEdit(user) },
-                  { label: t('downloadButton'), onClick: () => onDownload(user) },
-                  { label: t('resetUsageButton', 'Reset Usage'), onClick: () => onResetUsage && onResetUsage(user), className: 'secondary-action' },
-                  { label: user.is_active ? t('deactivateButton', 'Deactivate') : t('activateButton', 'Activate'), onClick: () => onToggleStatus(user), className: user.is_active ? 'warning-action' : 'success-action' },
-                  { label: t('deleteButton'), onClick: () => onDelete(user.uuid, user.name), className: 'danger-action' },
+                  { label: t('editButton'), icon: <EditIcon size={15} />, onClick: () => onEdit(user) },
+                  { label: t('downloadButton'), icon: <DownloadIcon size={15} />, onClick: () => onDownload(user) },
+                  { label: t('resetUsageButton'), icon: <ResetIcon size={15} />, onClick: () => onResetUsage && onResetUsage(user), className: 'secondary-action' },
+                  {
+                    label: user.is_active ? t('deactivateButton') : t('activateButton'),
+                    icon: user.is_active ? <PowerOffIcon size={15} /> : <PowerOnIcon size={15} />,
+                    onClick: () => onToggleStatus(user),
+                    className: user.is_active ? 'warning-action' : 'success-action',
+                  },
+                  { label: t('deleteButton'), icon: <DeleteIcon size={15} />, onClick: () => onDelete(user.uuid, user.name), className: 'danger-action' },
                 ]}
               />
             </div>

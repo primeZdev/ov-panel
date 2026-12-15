@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { FiServer, FiCheckCircle, FiXCircle, FiSearch } from 'react-icons/fi';
 import apiClient from '../services/api';
 import AddNodeModal from '../components/AddNodeModal';
 import EditNodeModal from '../components/EditNodeModal';
 import NodeTable from '../components/NodeTable';
 import NodeLogsModal from '../components/NodeLogsModal';
-import UserStatCard from '../components/UserStatCard';
 import Pagination from '../components/Pagination';
 import { useTranslation } from 'react-i18next';
+import { useConfirm } from '../components/ui/feedback-context';
+import { useToast } from '../components/ui/feedback-context';
+import { PlusIcon, SearchIcon, ServerIcon, CheckCircleIcon, XCircleIcon } from '../components/ui/Icons';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -21,7 +22,8 @@ const NodeManagement = () => {
   const [selectedNodeForLogs, setSelectedNodeForLogs] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const { t } = useTranslation();
-
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -33,8 +35,8 @@ const NodeManagement = () => {
       if (response.data.success) {
         setNodes(response.data.data || []);
       }
-    } catch (error) {
-      console.error('Error fetching nodes:', error);
+    } catch (err) {
+      console.error('Error fetching nodes:', err);
     } finally {
       setIsLoading(false);
     }
@@ -44,27 +46,28 @@ const NodeManagement = () => {
     fetchNodes();
   }, [fetchNodes]);
 
-
   useEffect(() => {
     let intervalId;
     const fetchAllNodeStatus = async () => {
       if (!nodes || nodes.length === 0) return;
       const info = {};
-      await Promise.all(nodes.map(async (node) => {
-        try {
-          const res = await apiClient.get(`/nodes/${node.id}/status/`);
-          if (res.data.success && res.data.data) {
-            info[node.id] = {
-              ...(res.data.data.node_info || {}),
-              status: res.data.data.status || 'inactive',
-            };
-          } else {
+      await Promise.all(
+        nodes.map(async (node) => {
+          try {
+            const res = await apiClient.get(`/nodes/${node.id}/status/`);
+            if (res.data.success && res.data.data) {
+              info[node.id] = {
+                ...(res.data.data.node_info || {}),
+                status: res.data.data.status || 'inactive',
+              };
+            } else {
+              info[node.id] = { status: 'inactive' };
+            }
+          } catch {
             info[node.id] = { status: 'inactive' };
           }
-        } catch (e) {
-          info[node.id] = { status: 'inactive' };
-        }
-      }));
+        })
+      );
       setNodeInfo(info);
     };
     fetchAllNodeStatus();
@@ -74,19 +77,13 @@ const NodeManagement = () => {
 
   const nodeStats = useMemo(() => {
     const activeCount = nodes.filter((node) => nodeInfo[node.id]?.status === 'active').length;
-    return {
-      total: nodes.length,
-      active: activeCount,
-      inactive: nodes.length - activeCount,
-    };
+    return { total: nodes.length, active: activeCount, inactive: nodes.length - activeCount };
   }, [nodes, nodeInfo]);
 
-
-  const filteredNodes = useMemo(() => {
-    return nodes.filter(node =>
-      node.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [nodes, searchTerm]);
+  const filteredNodes = useMemo(
+    () => nodes.filter((node) => node.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    [nodes, searchTerm]
+  );
 
   const totalPages = Math.ceil(filteredNodes.length / ITEMS_PER_PAGE);
 
@@ -100,31 +97,35 @@ const NodeManagement = () => {
     setCurrentPage(1);
   };
 
-
   const handleDelete = async (nodeId, nodeName) => {
-    if (!window.confirm(`${t('deleteNodeConfirm')} ${nodeName}?`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: t('deleteNodeTitle'),
+      message: `${t('deleteNodeConfirm')} ${nodeName}?`,
+      confirmLabel: t('deleteButton'),
+      cancelLabel: t('cancelButton'),
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       const response = await apiClient.delete(`/nodes/${nodeId}`);
       if (response.data.success) {
-        alert('Node deleted successfully.');
+        toast.success(t('nodeDeletedSuccess'));
         fetchNodes();
       } else {
-        alert(response.data.msg || 'Unable to delete node.');
+        toast.error(response.data.msg || t('nodeDeleteFailed'));
       }
-    } catch (error) {
-      alert('Error deleting node.');
+    } catch {
+      toast.error(t('nodeDeleteFailed'));
     }
   };
 
   const handleCheckStatus = async (nodeId) => {
     try {
       const response = await apiClient.get(`/nodes/${nodeId}/status/`);
-      alert(response.data.msg || 'Status check complete.');
+      toast.info(response.data.msg || t('statusCheckComplete'));
       fetchNodes();
-    } catch (error) {
-      alert('Failed to check node status.');
+    } catch {
+      toast.error(t('statusCheckFailed'));
     }
   };
 
@@ -157,52 +158,53 @@ const NodeManagement = () => {
   return (
     <div id="nodes-view" className="view">
       <div className="view-header">
-        <h2>{t('nodeManagement')}</h2>
-        <button onClick={() => setIsAddModalOpen(true)} className="btn">
-          {t('addNewNode')}
+        <div className="view-heading">
+          <h1 className="view-title">{t('nodeManagement')}</h1>
+          <p className="view-subtitle">{t('nodesSubtitle')}</p>
+        </div>
+        <button type="button" onClick={() => setIsAddModalOpen(true)} className="btn btn-primary">
+          <PlusIcon size={16} />
+          <span>{t('addNewNode')}</span>
         </button>
       </div>
 
-      <div className="stats-grid" style={{ marginBottom: '30px' }}>
-        <UserStatCard
-          icon={<FiServer className="icon" />}
-          label={t('nodesTotal')}
-          value={nodeStats.total}
-          color="var(--accent-color)"
-          className="card-orange"
-        />
-        <UserStatCard
-          icon={<FiCheckCircle className="icon" />}
-          label={t('nodesActive')}
-          value={nodeStats.active}
-          color="var(--success-color)"
-          className="card-green"
-        />
-        <UserStatCard
-          icon={<FiXCircle className="icon" />}
-          label={t('nodesInactive')}
-          value={nodeStats.inactive}
-          color="var(--danger-color)"
-          className="card-red"
-        />
+      <div className="kpi-strip summary cols-3" role="group" aria-label={t('nodeSummary')}>
+        <div className="kpi" data-tone="accent">
+          <span className="kpi-icon-box"><ServerIcon size={18} /></span>
+          <div className="kpi-body">
+            <span className="kpi-label">{t('nodesTotal')}</span>
+            <span className="kpi-number">{nodeStats.total}</span>
+          </div>
+        </div>
+        <div className="kpi" data-tone="success">
+          <span className="kpi-icon-box"><CheckCircleIcon size={18} /></span>
+          <div className="kpi-body">
+            <span className="kpi-label">{t('nodesActive')}</span>
+            <span className="kpi-number">{nodeStats.active}</span>
+          </div>
+        </div>
+        <div className="kpi" data-tone="danger">
+          <span className="kpi-icon-box"><XCircleIcon size={18} /></span>
+          <div className="kpi-body">
+            <span className="kpi-label">{t('nodesInactive')}</span>
+            <span className="kpi-number">{nodeStats.inactive}</span>
+          </div>
+        </div>
       </div>
 
-      <div className="search-pagination-controls">
+      <div className="list-toolbar">
         <div className="search-container">
-          <FiSearch className="search-icon" />
+          <SearchIcon size={16} className="search-icon" />
           <input
-            type="text"
-            placeholder="Search by node name..."
+            type="search"
+            placeholder={t('searchByNodeName')}
             value={searchTerm}
             onChange={handleSearchChange}
             className="search-input"
+            aria-label={t('searchByNodeName')}
           />
         </div>
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-        />
+        <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
       </div>
 
       <NodeTable
@@ -213,31 +215,16 @@ const NodeManagement = () => {
         onCheckStatus={handleCheckStatus}
         onEdit={handleOpenEditModal}
         onViewLogs={handleOpenLogsModal}
+        hasSearch={searchTerm.trim().length > 0}
       />
 
-      {isAddModalOpen && (
-        <AddNodeModal
-          onClose={() => setIsAddModalOpen(false)}
-          onNodeCreated={handleNodeCreated}
-        />
-      )}
-
+      {isAddModalOpen && <AddNodeModal onClose={() => setIsAddModalOpen(false)} onNodeCreated={handleNodeCreated} />}
       {isEditModalOpen && (
-        <EditNodeModal
-          node={selectedNode}
-          onClose={() => setIsEditModalOpen(false)}
-          onNodeUpdated={handleNodeUpdated}
-        />
+        <EditNodeModal node={selectedNode} onClose={() => setIsEditModalOpen(false)} onNodeUpdated={handleNodeUpdated} />
       )}
-
       {isLogsModalOpen && (
-        <NodeLogsModal
-          node={selectedNodeForLogs}
-          isOpen={isLogsModalOpen}
-          onClose={handleLogsModalClose}
-        />
+        <NodeLogsModal node={selectedNodeForLogs} isOpen={isLogsModalOpen} onClose={handleLogsModalClose} />
       )}
-
     </div>
   );
 };

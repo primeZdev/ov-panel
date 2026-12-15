@@ -1,8 +1,22 @@
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiUsers, FiServer, FiShield } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
-import logoSrc from '../assets/Logo-Landscape-Dark.webp';
+import { Brand } from './ui/Brand';
+import {
+  DashboardIcon,
+  UsersIcon,
+  ServerIcon,
+  ShieldIcon,
+} from './ui/Icons';
+
+const NavItem = ({ to, end, icon, label }) => (
+  <li>
+    <NavLink to={to} end={end} className="nav-link">
+      <span className="icon-wrapper">{icon}</span>
+      <span>{label}</span>
+    </NavLink>
+  </li>
+);
 
 const Sidebar = () => {
   const { t } = useTranslation();
@@ -10,53 +24,28 @@ const Sidebar = () => {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-header">
-        <img
-          src={logoSrc}
-          alt="Panel Logo"
-          className="sidebar-logo"
-        />
+      <div className="sidebar-brand">
+        <Brand />
       </div>
-      <nav>
+
+      <nav aria-label={t('navigation')}>
+        <div className="nav-section-label">{t('navigation')}</div>
         <ul>
-          <li>
-            <NavLink to="/" end className="nav-link">
-              <div className="icon-wrapper">
-                <FiGrid size={22} />
-              </div>
-              <span>{t('dashboard')}</span>
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to="/users" className="nav-link">
-              <div className="icon-wrapper">
-                <FiUsers size={22} />
-              </div>
-              <span>{t('userManagement')}</span>
-            </NavLink>
-          </li>
+          <NavItem to="/" end icon={<DashboardIcon size={19} />} label={t('dashboard')} />
+          <NavItem to="/users" icon={<UsersIcon size={19} />} label={t('userManagement')} />
           {userRole !== 'admin' && (
-            <li>
-              <NavLink to="/nodes" className="nav-link">
-                <div className="icon-wrapper">
-                  <FiServer size={22} />
-                </div>
-                <span>{t('nodeManagement')}</span>
-              </NavLink>
-            </li>
+            <NavItem to="/nodes" icon={<ServerIcon size={19} />} label={t('nodeManagement')} />
           )}
           {userRole === 'main_admin' && (
-            <li>
-              <NavLink to="/admins" className="nav-link">
-                <div className="icon-wrapper">
-                  <FiShield size={22} />
-                </div>
-                <span>{t('adminManagement')}</span>
-              </NavLink>
-            </li>
+            <NavItem to="/admins" icon={<ShieldIcon size={19} />} label={t('adminManagement')} />
           )}
         </ul>
       </nav>
+
+      <div className="sidebar-footer">
+        <span className="sidebar-footer-label">{t('panelVersion')}</span>
+        <span className="sidebar-footer-version">v1.14.0</span>
+      </div>
     </aside>
   );
 };
