@@ -100,7 +100,7 @@
     "adminUserLimit": "Maximum users",
     "adminUsersUsage": "Users",
     "adminTrafficLimit": "Traffic allocation limit (GB)",
-    "adminTrafficUsage": "Allocated traffic",
+    "adminTrafficUsage": "Committed quota",
     "adminQuotaHint": "Leave a field blank for unlimited; zero means no quota.",
     "invalidAdminQuota": "Quota values must be valid non-negative numbers.",
     "unlimited": "Unlimited",

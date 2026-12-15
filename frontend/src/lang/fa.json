@@ -100,7 +100,7 @@
     "adminUserLimit": "سقف تعداد کاربران",
     "adminUsersUsage": "کاربران",
     "adminTrafficLimit": "سقف تخصیص ترافیک (گیگابایت)",
-    "adminTrafficUsage": "ترافیک تخصیص‌یافته",
+    "adminTrafficUsage": "سهمیه مصرف‌شده",
     "adminQuotaHint": "خالی گذاشتن هر فیلد به معنی نامحدود است؛ صفر یعنی بدون سهمیه.",
     "invalidAdminQuota": "مقدار سهمیه باید یک عدد معتبر و غیرمنفی باشد.",
     "unlimited": "نامحدود",
