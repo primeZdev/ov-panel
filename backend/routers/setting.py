@@ -104,14 +104,18 @@ def ensure_backup_dir():
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def require_main_admin(user: dict) -> None:
+    if user.get("type") != "main_admin":
+        raise HTTPException(status_code=403, detail="Main admin access required")
+
+
 @router.get(
     "/backup",
     response_model=ResponseModel,
     description="Create a database backup",
 )
 async def create_backup(user: dict = Depends(get_current_user)):
-    if user["type"] != "main_admin":
-        return ResponseModel(success=False, msg="Unauthorized access", data=None)
+    require_main_admin(user)
 
     if not DB_PATH.exists():
         return ResponseModel(success=False, msg="Database file not found", data=None)
@@ -145,19 +149,22 @@ async def create_backup(user: dict = Depends(get_current_user)):
     description="List available backups",
 )
 async def list_backups(user: dict = Depends(get_current_user)):
-    if user["type"] != "main_admin":
-        return ResponseModel(success=False, msg="Unauthorized access", data=None)
+    require_main_admin(user)
 
     ensure_backup_dir()
 
     backups = []
     for file in BACKUP_DIR.glob("ov-panel_backup_*.db"):
         stat = file.stat()
-        backups.append({
-            "filename": file.name,
-            "size": stat.st_size,
-            "created_at": datetime.fromtimestamp(stat.st_mtime).strftime("%Y%m%d_%H%M%S"),
-        })
+        backups.append(
+            {
+                "filename": file.name,
+                "size": stat.st_size,
+                "created_at": datetime.fromtimestamp(stat.st_mtime).strftime(
+                    "%Y%m%d_%H%M%S"
+                ),
+            }
+        )
 
     backups.sort(key=lambda x: x["created_at"], reverse=True)
     return ResponseModel(
@@ -172,13 +179,16 @@ async def list_backups(user: dict = Depends(get_current_user)):
     description="Download a backup file",
 )
 async def download_backup(filename: str, user: dict = Depends(get_current_user)):
-    if user["type"] != "main_admin":
-        return ResponseModel(success=False, msg="Unauthorized access", data=None)
+    require_main_admin(user)
 
     ensure_backup_dir()
     backup_path = BACKUP_DIR / filename
 
-    if not backup_path.exists() or not backup_path.name.startswith("ov-panel_backup_") or not backup_path.name.endswith(".db"):
+    if (
+        not backup_path.exists()
+        or not backup_path.name.startswith("ov-panel_backup_")
+        or not backup_path.name.endswith(".db")
+    ):
         raise HTTPException(status_code=404, detail="Backup not found")
 
     return FileResponse(
@@ -194,13 +204,16 @@ async def download_backup(filename: str, user: dict = Depends(get_current_user))
     description="Delete a backup file",
 )
 async def delete_backup(filename: str, user: dict = Depends(get_current_user)):
-    if user["type"] != "main_admin":
-        return ResponseModel(success=False, msg="Unauthorized access", data=None)
+    require_main_admin(user)
 
     ensure_backup_dir()
     backup_path = BACKUP_DIR / filename
 
-    if not backup_path.exists() or not backup_path.name.startswith("ov-panel_backup_") or not backup_path.name.endswith(".db"):
+    if (
+        not backup_path.exists()
+        or not backup_path.name.startswith("ov-panel_backup_")
+        or not backup_path.name.endswith(".db")
+    ):
         return ResponseModel(success=False, msg="Backup not found", data=None)
 
     try:
@@ -219,15 +232,18 @@ async def restore_backup(
     file: UploadFile = File(...),
     user: dict = Depends(get_current_user),
 ):
-    if user["type"] != "main_admin":
-        return ResponseModel(success=False, msg="Unauthorized access", data=None)
+    require_main_admin(user)
 
     if not file.filename.endswith(".db"):
-        return ResponseModel(success=False, msg="Invalid file format. Must be .db file", data=None)
+        return ResponseModel(
+            success=False, msg="Invalid file format. Must be .db file", data=None
+        )
 
     try:
         # Create a temporary copy of the uploaded file
-        temp_path = BACKUP_DIR / f"temp_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+        temp_path = (
+            BACKUP_DIR / f"temp_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+        )
         ensure_backup_dir()
 
         with open(temp_path, "wb") as buffer:
@@ -235,17 +251,23 @@ async def restore_backup(
 
         # Validate it's a valid SQLite database
         import sqlite3
+
         try:
             conn = sqlite3.connect(temp_path)
             conn.execute("SELECT name FROM sqlite_master WHERE type='table';")
             conn.close()
         except sqlite3.DatabaseError:
             temp_path.unlink(missing_ok=True)
-            return ResponseModel(success=False, msg="Invalid SQLite database file", data=None)
+            return ResponseModel(
+                success=False, msg="Invalid SQLite database file", data=None
+            )
 
         # Create a backup of current database before restoring
         if DB_PATH.exists():
-            current_backup = BACKUP_DIR / f"ov-panel_pre_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+            current_backup = (
+                BACKUP_DIR
+                / f"ov-panel_pre_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+            )
             shutil.copy2(DB_PATH, current_backup)
 
         # Replace the current database

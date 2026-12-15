@@ -7,7 +7,6 @@ from backend.schema.output import Admins, ResponseModel
 from backend.schema._input import AdminCreate
 from backend.auth.auth import get_current_user
 
-
 router = APIRouter(prefix="/admin", tags=["Admins"])
 
 
@@ -15,13 +14,20 @@ router = APIRouter(prefix="/admin", tags=["Admins"])
 async def get_all_admins(
     db: Session = Depends(get_db), user: dict = Depends(get_current_user)
 ):
+    if user["type"] != "main_admin":
+        return ResponseModel(
+            success=False, msg="You do not have permission for this action", data=None
+        )
+
     result = crud.get_all_admins(db)
     users = crud.get_all_users(db)
 
     admin_list = []
     for admin in result:
         admin_data = Admins.from_orm(admin)
-        admin_data.users_count = sum(1 for u in users if u.owner == admin.username)
+        owned_users = [u for u in users if u.owner == admin.username]
+        admin_data.users_count = len(owned_users)
+        admin_data.traffic_allocated_bytes = sum(int(u.total or 0) for u in owned_users)
         admin_list.append(admin_data)
 
     return ResponseModel(
@@ -49,10 +55,11 @@ async def create_admin(
         )
 
     new_admin = crud.create_admin(db, admin)
+    admin_data = Admins.from_orm(new_admin)
     return ResponseModel(
         success=True,
         msg="Admin created successfully",
-        data=Admins.from_orm(new_admin),
+        data=admin_data,
     )
 
 
@@ -72,10 +79,14 @@ async def update_admin(
         return ResponseModel(success=False, msg="Admin not found", data=None)
 
     updated_admin = crud.update_admin(db, existing_admin, admin)
+    admin_data = Admins.from_orm(updated_admin)
+    owned_users = crud.get_users_by_admin(db, updated_admin.username)
+    admin_data.users_count = len(owned_users)
+    admin_data.traffic_allocated_bytes = sum(int(u.total or 0) for u in owned_users)
     return ResponseModel(
         success=True,
         msg="Admin updated successfully",
-        data=Admins.from_orm(updated_admin),
+        data=admin_data,
     )
 
 
