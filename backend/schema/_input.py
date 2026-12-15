@@ -5,14 +5,14 @@ from typing import Optional
 
 class CreateUser(BaseModel):
     name: str = Field(min_length=3, max_length=10)
-    total: Optional[float] = None
+    total: Optional[int] = Field(default=None, ge=0, le=9_223_372_036_854_775_807)
     used: Optional[float] = None
     expiry_date: date
 
 
 class UpdateUser(BaseModel):
     name: str
-    total: Optional[float] = None
+    total: Optional[int] = Field(default=None, ge=0, le=9_223_372_036_854_775_807)
     used: Optional[float] = None
     expiry_date: Optional[date]
     status: bool = True
@@ -32,4 +32,8 @@ class NodeCreate(BaseModel):
 
 class AdminCreate(BaseModel):
     username: str = Field(min_length=3, max_length=10)
-    password: str = Field(min_length=6, max_length=20)
+    password: Optional[str] = Field(default=None, min_length=6, max_length=20)
+    max_users: Optional[int] = Field(default=None, ge=0, le=2_147_483_647)
+    max_traffic_bytes: Optional[int] = Field(
+        default=None, ge=0, le=9_223_372_036_854_775_807
+    )

@@ -43,8 +43,12 @@ class Settings(BaseModel):
 
 
 class Admins(BaseModel):
+    id: int
     username: str
     users_count: int = 0
+    max_users: Optional[int] = None
+    max_traffic_bytes: Optional[int] = None
+    traffic_allocated_bytes: int = 0
 
     class Config:
         from_attributes = True
