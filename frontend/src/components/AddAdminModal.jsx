@@ -8,6 +8,8 @@ const AddAdminModal = ({ onClose, onAdminCreated }) => {
     const [formData, setFormData] = useState({
         username: '',
         password: '',
+        max_users: '',
+        max_traffic_gb: '',
     });
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -32,7 +34,23 @@ const AddAdminModal = ({ onClose, onAdminCreated }) => {
         setIsLoading(true);
 
         try {
-            const response = await apiClient.post('/admin/', formData);
+            const trafficGB = formData.max_traffic_gb.trim();
+            const maxUsers = formData.max_users === '' ? null : Number(formData.max_users);
+            const trafficBytes = trafficGB === '' ? null : Math.round(Number(trafficGB) * 1024 ** 3);
+            if (
+                (maxUsers !== null && (!Number.isSafeInteger(maxUsers) || maxUsers < 0)) ||
+                (trafficBytes !== null && (!Number.isSafeInteger(trafficBytes) || trafficBytes < 0))
+            ) {
+                setError(t('invalidAdminQuota'));
+                setIsLoading(false);
+                return;
+            }
+            const response = await apiClient.post('/admin/', {
+                username: formData.username,
+                password: formData.password,
+                max_users: maxUsers,
+                max_traffic_bytes: trafficBytes,
+            });
             if (response.data.success) {
                 alert(t('adminCreatedSuccess'));
                 onAdminCreated();
@@ -75,6 +93,35 @@ const AddAdminModal = ({ onClose, onAdminCreated }) => {
                             value={formData.password}
                             onChange={handleChange}
                             required
+                        />
+                    </div>
+
+                    <div className="input-group">
+                        <label htmlFor="max_users">{t('adminUserLimit')}</label>
+                        <input
+                            type="number"
+                            id="max_users"
+                            name="max_users"
+                            min="0"
+                            step="1"
+                            value={formData.max_users}
+                            onChange={handleChange}
+                            placeholder={t('unlimited')}
+                        />
+                        <small className="input-hint">{t('adminQuotaHint')}</small>
+                    </div>
+
+                    <div className="input-group">
+                        <label htmlFor="max_traffic_gb">{t('adminTrafficLimit')}</label>
+                        <input
+                            type="number"
+                            id="max_traffic_gb"
+                            name="max_traffic_gb"
+                            min="0"
+                            step="0.01"
+                            value={formData.max_traffic_gb}
+                            onChange={handleChange}
+                            placeholder={t('unlimited')}
                         />
                     </div>
 

@@ -24,11 +24,33 @@ const AdminTable = ({ admins, isLoading, onEdit, onDelete }) => {
                         </div>
                     </div>
 
-                    <div className="admin-card-stat">
-                        <div className="admin-stat-icon"><FiUsers size={18} /></div>
-                        <div>
-                            <span className="detail-label">{t('users')}</span>
-                            <strong>{admin.users_count || 0}</strong>
+                    <div className="admin-card-metrics">
+                        <div className="admin-card-stat">
+                            <div className="admin-stat-icon"><FiUsers size={18} /></div>
+                            <div className="admin-stat-content">
+                                <span className="detail-label">{t('adminUsersUsage')}</span>
+                                <strong>
+                                    {admin.users_count || 0}
+                                    <span className="admin-stat-separator"> / </span>
+                                    {admin.max_users ?? t('unlimited')}
+                                </strong>
+                                <small>{t('adminUserLimit')}</small>
+                            </div>
+                        </div>
+
+                        <div className="admin-card-stat">
+                            <div className="admin-stat-icon"><FiShield size={18} /></div>
+                            <div className="admin-stat-content">
+                                <span className="detail-label">{t('adminTrafficUsage')}</span>
+                                <strong>
+                                    {(Number(admin.traffic_allocated_bytes || 0) / 1024 ** 3).toFixed(2)} GB
+                                    <span className="admin-stat-separator"> / </span>
+                                    {admin.max_traffic_bytes == null
+                                        ? t('unlimited')
+                                        : `${(Number(admin.max_traffic_bytes) / 1024 ** 3).toFixed(2)} GB`}
+                                </strong>
+                                <small>{t('adminTrafficLimit')}</small>
+                            </div>
                         </div>
                     </div>
 
