@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import func, text
 from fastapi import HTTPException
 from datetime import datetime
 from uuid import uuid4
@@ -25,8 +26,15 @@ def get_admin_by_username(db: Session, username: str):
 
 
 def create_admin(db: Session, admin: AdminCreate):
+    if not admin.password:
+        raise HTTPException(status_code=400, detail="Password is required.")
     hashed_password = hash_password(admin.password)
-    new_admin = Admin(username=admin.username, password=hashed_password)
+    new_admin = Admin(
+        username=admin.username,
+        password=hashed_password,
+        max_users=admin.max_users,
+        max_traffic_bytes=admin.max_traffic_bytes,
+    )
     db.add(new_admin)
     db.commit()
     db.refresh(new_admin)
@@ -34,7 +42,43 @@ def create_admin(db: Session, admin: AdminCreate):
 
 
 def update_admin(db: Session, existing_admin: Admin, admin: AdminCreate):
-    existing_admin.password = hash_password(admin.password)
+    _begin_quota_transaction(db)
+    current_users = db.query(User).filter(User.owner == existing_admin.username).count()
+    allocated_bytes = (
+        db.query(func.coalesce(func.sum(User.total), 0))
+        .filter(User.owner == existing_admin.username)
+        .scalar()
+        or 0
+    )
+    has_unmetered_users = (
+        db.query(User)
+        .filter(User.owner == existing_admin.username, User.total.is_(None))
+        .first()
+        is not None
+    )
+    if admin.max_users is not None and current_users > admin.max_users:
+        raise HTTPException(
+            status_code=400,
+            detail=f"This admin already owns {current_users} users; the user limit cannot be lower.",
+        )
+    if (
+        admin.max_traffic_bytes is not None
+        and allocated_bytes > admin.max_traffic_bytes
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="The traffic limit cannot be lower than the traffic already allocated to this admin's users.",
+        )
+    if admin.max_traffic_bytes is not None and has_unmetered_users:
+        raise HTTPException(
+            status_code=400,
+            detail="Assign traffic limits to this admin's existing unmetered users before setting an admin traffic limit.",
+        )
+
+    if admin.password:
+        existing_admin.password = hash_password(admin.password)
+    existing_admin.max_users = admin.max_users
+    existing_admin.max_traffic_bytes = admin.max_traffic_bytes
 
     db.commit()
     db.refresh(existing_admin)
@@ -55,7 +99,65 @@ def get_user_by_uuid(db: Session, uuid: str):
     return None
 
 
+def _begin_quota_transaction(db: Session) -> None:
+    # SQLite's deferred transactions allow concurrent requests to pass a
+    # read-then-write quota check, so acquire the write lock before reading.
+    # Routes may already have performed read-only preflight queries; release
+    # that read transaction first so SQLite can start IMMEDIATE mode.
+    if db.in_transaction():
+        db.rollback()
+    db.execute(text("BEGIN IMMEDIATE"))
+
+
+def _check_admin_user_quota(
+    db: Session, admin: Admin, user_delta: int, traffic_delta: int
+) -> None:
+    user_count = db.query(User).filter(User.owner == admin.username).count()
+    allocated_bytes = (
+        db.query(func.coalesce(func.sum(User.total), 0))
+        .filter(User.owner == admin.username)
+        .scalar()
+        or 0
+    )
+    if admin.max_users is not None and user_count + user_delta > admin.max_users:
+        raise HTTPException(
+            status_code=400,
+            detail=f"User limit reached ({user_count}/{admin.max_users}).",
+        )
+    if (
+        admin.max_traffic_bytes is not None
+        and allocated_bytes + traffic_delta > admin.max_traffic_bytes
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Admin traffic allocation limit would be exceeded.",
+        )
+
+
+def get_owned_user(db: Session, uuid: str, owner: str | None = None):
+    query = db.query(User).filter(User.uuid == uuid)
+    if owner is not None:
+        query = query.filter(User.owner == owner)
+    return query.first()
+
+
 def create_user(db: Session, request: CreateUser, owner: str):
+    if owner != "owner":
+        _begin_quota_transaction(db)
+        admin = get_admin_by_username(db, owner)
+        if not admin:
+            raise HTTPException(
+                status_code=403, detail="Admin account no longer exists."
+            )
+        if admin.max_traffic_bytes is not None and request.total is None:
+            raise HTTPException(
+                status_code=400,
+                detail="A traffic limit is required.",
+            )
+        _check_admin_user_quota(
+            db, admin, user_delta=1, traffic_delta=int(request.total or 0)
+        )
+
     username = request.name.replace(" ", "_")
 
     if db.query(User).filter(User.name == username).first():
@@ -78,13 +180,32 @@ def create_user(db: Session, request: CreateUser, owner: str):
     return new_user
 
 
-def update_user(db: Session, uuid: str, request: UpdateUser):
-    user = db.query(User).filter(User.uuid == uuid).first()
+def update_user(db: Session, uuid: str, request: UpdateUser, owner: str | None = None):
+    if owner is not None:
+        _begin_quota_transaction(db)
+    user = get_owned_user(db, uuid, owner)
     if not user:
-        raise HTTPException(status_code=404, detail="user not found on database")
-    
+        raise HTTPException(status_code=404, detail="user not found")
+
+    if owner is not None:
+        admin = get_admin_by_username(db, owner)
+        if admin and admin.max_traffic_bytes is not None and request.total is None:
+            raise HTTPException(
+                status_code=400,
+                detail="A traffic limit is required.",
+            )
+        if admin:
+            _check_admin_user_quota(
+                db,
+                admin,
+                user_delta=0,
+                traffic_delta=int(request.total or 0) - int(user.total or 0),
+            )
+
     used = user.used or 0
-    if request.expiry_date >= datetime.today().date() and request.total > used:
+    if request.expiry_date >= datetime.today().date() and (
+        request.total is None or request.total > used
+    ):
         user.is_active = True
     else:
         user.is_active = False
@@ -107,14 +228,16 @@ def change_user_status(db: Session, uuid: str, status: bool) -> bool:
         logger.error(f"Error when change status for user:{user.name} on db: {e}")
         return False
 
-def reset_user_usage(db: Session, uuid: str) -> bool:
-    user = db.query(User).filter(User.uuid == uuid).first()
+
+def reset_user_usage(db: Session, uuid: str, owner: str | None = None) -> bool:
+    user = get_owned_user(db, uuid, owner)
     if not user:
         return False
 
     user.used = 0
     db.commit()
     return True
+
 
 def get_expired_users(db: Session):
     return (
@@ -151,6 +274,11 @@ def it_is_admin(db: Session, username: str):
 
 
 def delete_admin(db: Session, admin: Admin):
+    if db.query(User).filter(User.owner == admin.username).count():
+        raise HTTPException(
+            status_code=400,
+            detail="Delete or transfer this admin's users before deleting the admin.",
+        )
     db.delete(admin)
     db.commit()
     return True

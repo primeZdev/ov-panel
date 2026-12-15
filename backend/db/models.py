@@ -24,6 +24,10 @@ class Admin(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     username: Mapped[str] = mapped_column(unique=True)
     password: Mapped[str] = mapped_column()
+    max_users: Mapped[int | None] = mapped_column(nullable=True, default=None)
+    max_traffic_bytes: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True, default=None
+    )
 
 
 class Node(Base):
