@@ -16,16 +16,28 @@ echo -e "${YELLOW}Updating system...${NC}"
 apt update -y
 apt install -y python3 python3-full python3-venv wget curl git
 
-echo -e "${YELLOW}Installing uv...${NC}"
-wget -qO- https://astral.sh/uv/uv/install.sh | sh
-
-export PATH="$HOME/.local/bin:$PATH"
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
-
-if ! command -v uv &> /dev/null; then
-    echo -e "${YELLOW}uv not found in PATH, trying alternative installation...${NC}"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+if command -v uv &> /dev/null; then
+    echo -e "${GREEN}uv is already installed ($(uv --version)), skipping installation.${NC}"
+else
+    echo -e "${YELLOW}Installing uv...${NC}"
     curl -LsSf https://astral.sh/uv/install.sh | sh
-    export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+
+    if ! command -v uv &> /dev/null; then
+        echo -e "${YELLOW}uv was not found after the first install attempt; retrying with wget...${NC}"
+        wget -qO- https://astral.sh/uv/uv/install.sh | sh
+        export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+    fi
+
+    if ! command -v uv &> /dev/null; then
+        echo -e "${YELLOW}uv installation failed or uv is not available in PATH.${NC}"
+        exit 1
+    fi
+fi
+
+if ! grep -Fq 'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"' "$HOME/.bashrc" 2>/dev/null; then
+    echo 'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"' >> "$HOME/.bashrc"
 fi
 
 if [ ! -d "$INSTALL_DIR" ]; then
@@ -52,9 +64,18 @@ echo -e "${YELLOW}Installing dependencies...${NC}"
 uv sync
 
 # Node.js
-echo -e "${YELLOW}Installing NodeJS...${NC}"
-curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-apt install -y nodejs build-essential
+NODE_MAJOR=0
+if command -v node &> /dev/null; then
+    NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+fi
+
+if command -v node &> /dev/null && command -v npm &> /dev/null && [ "$NODE_MAJOR" -ge 20 ]; then
+    echo -e "${GREEN}Node.js $(node --version) and npm $(npm --version) are already installed, skipping installation.${NC}"
+else
+    echo -e "${YELLOW}Installing Node.js 20 and build tools...${NC}"
+    curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+    apt install -y nodejs build-essential
+fi
 
 echo -e "${YELLOW}Installing Python dependencies...${NC}"
 
