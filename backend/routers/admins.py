@@ -27,7 +27,6 @@ async def get_all_admins(
         admin_data = Admins.from_orm(admin)
         owned_users = [u for u in users if u.owner == admin.username]
         admin_data.users_count = len(owned_users)
-        admin_data.traffic_allocated_bytes = sum(int(u.total or 0) for u in owned_users)
         admin_list.append(admin_data)
 
     return ResponseModel(
@@ -82,7 +81,6 @@ async def update_admin(
     admin_data = Admins.from_orm(updated_admin)
     owned_users = crud.get_users_by_admin(db, updated_admin.username)
     admin_data.users_count = len(owned_users)
-    admin_data.traffic_allocated_bytes = sum(int(u.total or 0) for u in owned_users)
     return ResponseModel(
         success=True,
         msg="Admin updated successfully",

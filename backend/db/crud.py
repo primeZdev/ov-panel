@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import func, text
+from sqlalchemy import text
 from fastapi import HTTPException
 from datetime import datetime
 from uuid import uuid4
@@ -44,12 +44,6 @@ def create_admin(db: Session, admin: AdminCreate):
 def update_admin(db: Session, existing_admin: Admin, admin: AdminCreate):
     _begin_quota_transaction(db)
     current_users = db.query(User).filter(User.owner == existing_admin.username).count()
-    allocated_bytes = (
-        db.query(func.coalesce(func.sum(User.total), 0))
-        .filter(User.owner == existing_admin.username)
-        .scalar()
-        or 0
-    )
     has_unmetered_users = (
         db.query(User)
         .filter(User.owner == existing_admin.username, User.total.is_(None))
@@ -63,11 +57,11 @@ def update_admin(db: Session, existing_admin: Admin, admin: AdminCreate):
         )
     if (
         admin.max_traffic_bytes is not None
-        and allocated_bytes > admin.max_traffic_bytes
+        and existing_admin.traffic_allocated_bytes > admin.max_traffic_bytes
     ):
         raise HTTPException(
             status_code=400,
-            detail="The traffic limit cannot be lower than the traffic already allocated to this admin's users.",
+            detail="The traffic limit cannot be lower than this admin's already committed traffic quota.",
         )
     if admin.max_traffic_bytes is not None and has_unmetered_users:
         raise HTTPException(
@@ -113,12 +107,6 @@ def _check_admin_user_quota(
     db: Session, admin: Admin, user_delta: int, traffic_delta: int
 ) -> None:
     user_count = db.query(User).filter(User.owner == admin.username).count()
-    allocated_bytes = (
-        db.query(func.coalesce(func.sum(User.total), 0))
-        .filter(User.owner == admin.username)
-        .scalar()
-        or 0
-    )
     if admin.max_users is not None and user_count + user_delta > admin.max_users:
         raise HTTPException(
             status_code=400,
@@ -126,7 +114,7 @@ def _check_admin_user_quota(
         )
     if (
         admin.max_traffic_bytes is not None
-        and allocated_bytes + traffic_delta > admin.max_traffic_bytes
+        and admin.traffic_allocated_bytes + traffic_delta > admin.max_traffic_bytes
     ):
         raise HTTPException(
             status_code=400,
@@ -157,6 +145,7 @@ def create_user(db: Session, request: CreateUser, owner: str):
         _check_admin_user_quota(
             db, admin, user_delta=1, traffic_delta=int(request.total or 0)
         )
+        admin.traffic_allocated_bytes += int(request.total or 0)
 
     username = request.name.replace(" ", "_")
 
@@ -169,6 +158,7 @@ def create_user(db: Session, request: CreateUser, owner: str):
         name=username,
         expiry_date=request.expiry_date,
         total=request.total,
+        traffic_quota_committed_bytes=int(request.total or 0),
         owner=owner,
         uuid=str(uuid4()),
     )
@@ -195,11 +185,19 @@ def update_user(db: Session, uuid: str, request: UpdateUser, owner: str | None =
                 detail="A traffic limit is required.",
             )
         if admin:
+            new_total = int(request.total or 0)
+            additional_allocation = max(
+                0, new_total - int(user.traffic_quota_committed_bytes or 0)
+            )
             _check_admin_user_quota(
                 db,
                 admin,
                 user_delta=0,
-                traffic_delta=int(request.total or 0) - int(user.total or 0),
+                traffic_delta=additional_allocation,
+            )
+            admin.traffic_allocated_bytes += additional_allocation
+            user.traffic_quota_committed_bytes = max(
+                int(user.traffic_quota_committed_bytes or 0), new_total
             )
 
     used = user.used or 0

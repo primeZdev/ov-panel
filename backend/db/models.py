@@ -11,6 +11,9 @@ class User(Base):
     uuid: Mapped[str] = mapped_column(unique=True, nullable=True)
     name: Mapped[str] = mapped_column(unique=True)
     total: Mapped[int] = mapped_column(BigInteger, nullable=True)
+    traffic_quota_committed_bytes: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0
+    )
     used: Mapped[int] = mapped_column(BigInteger, nullable=True)
     last_node_usage: Mapped[int] = mapped_column(BigInteger, default=0)
     expiry_date: Mapped[date]
@@ -27,6 +30,9 @@ class Admin(Base):
     max_users: Mapped[int | None] = mapped_column(nullable=True, default=None)
     max_traffic_bytes: Mapped[int | None] = mapped_column(
         BigInteger, nullable=True, default=None
+    )
+    traffic_allocated_bytes: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0
     )
 
 
