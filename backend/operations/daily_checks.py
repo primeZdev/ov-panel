@@ -1,9 +1,30 @@
 import asyncio
+import time
 
 from backend.logger import logger
 from backend.db import crud
 from backend.db.engine import get_db
 from backend.node.task import change_user_status_on_all_nodes, get_users_used_traffic
+
+_ONLINE_USER_TTL_SECONDS = 300
+_online_user_seen = {}
+
+
+def get_online_user_names() -> set[str]:
+    """Return users that passed traffic during the recent polling window."""
+    now = time.monotonic()
+    expired = [
+        name
+        for name, seen_at in _online_user_seen.items()
+        if now - seen_at > _ONLINE_USER_TTL_SECONDS
+    ]
+    for name in expired:
+        _online_user_seen.pop(name, None)
+    return set(_online_user_seen)
+
+
+def _mark_user_online(name: str) -> None:
+    _online_user_seen[name] = time.monotonic()
 
 
 async def enforce_user_limits():
@@ -57,7 +78,11 @@ async def check_user_used_traffic():
 
                 for username, used_bytes in users.items():
                     # username format: clientname-nodename, extract clientname
-                    clean_username = username.rsplit("-", 1)[0]
+                    node_suffix = f"-{node.name}"
+                    if username.endswith(node_suffix):
+                        clean_username = username[: -len(node_suffix)]
+                    else:
+                        clean_username = username.rsplit("-", 1)[0]
 
                     user = all_users.get(clean_username)
 
@@ -73,6 +98,9 @@ async def check_user_used_traffic():
                     else:
                         # counter reset / reconnect
                         delta = used_bytes
+
+                    if delta > 0:
+                        _mark_user_online(clean_username)
 
                     user.used = total_used + delta
                     user.last_node_usage = used_bytes

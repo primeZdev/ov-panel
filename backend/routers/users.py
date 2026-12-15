@@ -4,7 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from backend.operations.daily_checks import enforce_user_limits
+from backend.operations.daily_checks import (
+    enforce_user_limits,
+    get_online_user_names,
+)
 from backend.schema.output import ResponseModel, Users
 from backend.schema._input import CreateUser, UpdateUser
 from backend.db.engine import get_db
@@ -25,6 +28,9 @@ async def get_all_users(
     if user["type"] == "main_admin":
         all_users = crud.get_all_users(db)
         users_list = [Users.from_orm(user) for user in all_users]
+        online_users = get_online_user_names()
+        for user in users_list:
+            user.is_online = user.name in online_users
         return ResponseModel(
             success=True,
             msg="Users retrieved successfully",
@@ -34,6 +40,9 @@ async def get_all_users(
     elif user["type"] == "admin":
         admin_users = crud.get_users_by_admin(db, admin_username=user["username"])
         users_list = [Users.from_orm(u) for u in admin_users]
+        online_users = get_online_user_names()
+        for user in users_list:
+            user.is_online = user.name in online_users
         return ResponseModel(
             success=True,
             msg="Users retrieved successfully",
@@ -47,8 +56,13 @@ async def get_all_users(
 
 
 @router.get("/{uuid}", response_model=ResponseModel)
-async def reset_user_usage(uuid: str, db: Session = Depends(get_db)):
-    reset = crud.reset_user_usage(db, uuid)
+async def reset_user_usage(
+    uuid: str,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    owner = user["username"] if user["type"] == "admin" else None
+    reset = crud.reset_user_usage(db, uuid, owner)
     if not reset:
         raise HTTPException(status_code=404, detail="User not found")
     return ResponseModel(success=True, msg="User usage reset successfully", data=None)
@@ -83,14 +97,17 @@ async def update_user(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    result = crud.update_user(db, uuid, request)
+    owner = user["username"] if user["type"] == "admin" else None
+    result = crud.update_user(db, uuid, request, owner)
     if result:
-        user = crud.get_user_by_uuid(db, uuid)
-        used = user.used or 0
-        if user.expiry_date >= datetime.today().date() and user.total > used:
-            await change_user_status_on_all_nodes(uuid, request.name, True, db)
+        target_user = crud.get_user_by_uuid(db, uuid)
+        used = target_user.used or 0
+        if target_user.expiry_date >= datetime.today().date() and (
+            target_user.total is None or target_user.total > used
+        ):
+            await change_user_status_on_all_nodes(uuid, target_user.name, True, db)
         else:
-            await change_user_status_on_all_nodes(uuid, request.name, False, db)
+            await change_user_status_on_all_nodes(uuid, target_user.name, False, db)
     enforce_user_limits()
     return ResponseModel(success=True, msg="User updated successfully", data=result)
 
@@ -102,7 +119,12 @@ async def change_user_status(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    await change_user_status_on_all_nodes(uuid, request.name, request.status, db)
+    target_user = crud.get_owned_user(
+        db, uuid, user["username"] if user["type"] == "admin" else None
+    )
+    if target_user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    await change_user_status_on_all_nodes(uuid, target_user.name, request.status, db)
     return ResponseModel(success=True, msg="Changed user status successfully")
 
 
@@ -110,7 +132,9 @@ async def change_user_status(
 async def delete_user(
     uuid: str, db: Session = Depends(get_db), user: dict = Depends(get_current_user)
 ):
-    user = crud.get_user_by_uuid(db, uuid)
+    user = crud.get_owned_user(
+        db, uuid, user["username"] if user["type"] == "admin" else None
+    )
     if user is None:
         return ResponseModel(success=False, msg="User not found", data=None)
 
