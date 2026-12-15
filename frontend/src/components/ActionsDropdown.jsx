@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { FiMoreVertical, FiX } from 'react-icons/fi';
+import { useTranslation } from 'react-i18next';
+import { MoreIcon, CloseIcon } from './ui/Icons';
 
-const ActionsDropdown = ({ actions }) => {
+const ActionsDropdown = ({ actions, label }) => {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const dropdownRef = useRef(null);
@@ -13,25 +15,31 @@ const ActionsDropdown = ({ actions }) => {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  const toggleDropdown = () => setIsOpen(!isOpen);
-
-  const handleActionClick = (action) => {
-    action.onClick();
-    setIsOpen(false);
-  };
-
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsOpen(false);
       }
     };
-
     document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen]);
+
+  const toggleDropdown = () => setIsOpen((open) => !open);
+
+  const handleActionClick = (action) => {
+    action.onClick();
+    setIsOpen(false);
+  };
 
   if (isMobile && isOpen) {
     return (
@@ -42,21 +50,24 @@ const ActionsDropdown = ({ actions }) => {
           className="actions-dropdown-trigger"
           aria-expanded={isOpen}
           aria-haspopup="menu"
+          aria-label={label || t('th_actions')}
         >
-          <FiMoreVertical size={20} />
+          <MoreIcon size={18} />
         </button>
         <div className="actions-dropdown-modal-overlay" onClick={() => setIsOpen(false)}>
-          <div className="actions-dropdown-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="actions-dropdown-modal" role="menu" onClick={(e) => e.stopPropagation()}>
             <div className="actions-dropdown-modal-header">
-              <span>Actions</span>
-              <button className="actions-dropdown-modal-close" onClick={() => setIsOpen(false)}>
-                <FiX size={20} />
+              <span>{label || t('th_actions')}</span>
+              <button type="button" className="actions-dropdown-modal-close" onClick={() => setIsOpen(false)} aria-label={t('cancel')}>
+                <CloseIcon size={18} />
               </button>
             </div>
             <div className="actions-dropdown-modal-content">
               {actions.map((action, index) => (
                 <button
                   key={index}
+                  type="button"
+                  role="menuitem"
                   onClick={() => handleActionClick(action)}
                   className={`actions-dropdown-modal-item ${action.className || ''}`}
                 >
@@ -79,14 +90,17 @@ const ActionsDropdown = ({ actions }) => {
         className="actions-dropdown-trigger"
         aria-expanded={isOpen}
         aria-haspopup="menu"
+        aria-label={label || t('th_actions')}
       >
-        <FiMoreVertical size={20} />
+        <MoreIcon size={18} />
       </button>
       {isOpen && (
-        <div className="actions-dropdown-menu">
+        <div className="actions-dropdown-menu" role="menu">
           {actions.map((action, index) => (
             <button
               key={index}
+              type="button"
+              role="menuitem"
               onClick={() => handleActionClick(action)}
               className={`actions-dropdown-item ${action.className || ''}`}
             >

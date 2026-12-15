@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react';
 import apiClient from '../services/api';
 import { useTranslation } from 'react-i18next';
 import LoadingButton from './LoadingButton';
+import { AlertIcon, CloseIcon, ServerIcon } from './ui/Icons';
+import { useToast } from './ui/feedback-context';
 
 const EditNodeModal = ({ node, onClose, onNodeUpdated }) => {
   const { t } = useTranslation();
+  const toast = useToast();
   const [formData, setFormData] = useState({
     name: '',
     address: '',
@@ -16,7 +19,6 @@ const EditNodeModal = ({ node, onClose, onNodeUpdated }) => {
     status: true,
     set_new_setting: true,
   });
-  const [originalAddress, setOriginalAddress] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -33,7 +35,6 @@ const EditNodeModal = ({ node, onClose, onNodeUpdated }) => {
         status: node.status === 'active' || node.status === true,
         set_new_setting: true,
       });
-      setOriginalAddress(node.address);
     }
   }, [node]);
 
@@ -61,17 +62,17 @@ const EditNodeModal = ({ node, onClose, onNodeUpdated }) => {
     try {
       const response = await apiClient.put(`/nodes/${node.id}`, payload);
       if (response.data.success) {
-        alert('Node updated successfully.');
+        toast.success(t('nodeUpdatedSuccess'));
         onNodeUpdated();
       } else {
-        setError(response.data.msg || 'Unable to update node.');
+        setError(response.data.msg || t('nodeUpdateFailed'));
       }
     } catch (err) {
       const errorData = err.response?.data;
-      let errorMessage = 'An error occurred while updating the node.';
+      let errorMessage = t('nodeUpdateFailed');
       if (errorData?.detail) {
         if (Array.isArray(errorData.detail)) {
-          errorMessage = errorData.detail.map(item => item.msg).join(', ');
+          errorMessage = errorData.detail.map((item) => item.msg).join(', ');
         } else if (typeof errorData.detail === 'string') {
           errorMessage = errorData.detail;
         } else {
@@ -87,80 +88,105 @@ const EditNodeModal = ({ node, onClose, onNodeUpdated }) => {
   if (!node) return null;
 
   return (
-    <div className="modal-overlay">
-      <div className="modal" style={{ maxHeight: '80vh', overflowY: 'auto' }}>
+    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="edit-node-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>{t('modal_editNodeTitle', 'Edit Node')}</h3>
-          <button onClick={onClose} className="close-modal-btn">&times;</button>
+          <div className="modal-heading">
+            <span className="modal-heading-icon" aria-hidden="true">
+              <ServerIcon size={18} />
+            </span>
+            <span className="modal-heading-text">
+              <h3 id="edit-node-title">{t('modal_editNodeTitle')}</h3>
+              <span className="modal-heading-sub mono" dir="ltr">{node.name}</span>
+            </span>
+          </div>
+          <button type="button" onClick={onClose} className="modal-close" aria-label={t('cancelButton')}>
+            <CloseIcon size={18} />
+          </button>
         </div>
+
         <form onSubmit={handleSubmit}>
-          <div className="input-group">
-            <label htmlFor="edit-name">{t('nodeName')}</label>
-            <input type="text" id="edit-name" name="name" value={formData.name} onChange={handleChange} required />
-          </div>
-
-          {/* */}
-          <div className="input-group">
-            <label htmlFor="edit-address">{t('th_address')}</label>
-            <input type="text" id="edit-address" name="address" value={formData.address} onChange={handleChange} required />
-          </div>
-          <div className="input-group">
-            <label htmlFor="edit-port">{t('nodePort')}</label>
-            <input type="number" id="edit-port" name="port" value={formData.port} onChange={handleChange} required />
-          </div>
-          <div className="input-group">
-            <label htmlFor="edit-tunnel_address">
-              {t('tunnelAddress')}
-              <span style={{ color: 'var(--text-secondary)', fontSize: '12px', marginLeft: '8px' }}>
-                ({t('optional', 'Optional')})
-              </span>
-            </label>
-            <input type="text" id="edit-tunnel_address" name="tunnel_address" value={formData.tunnel_address} onChange={handleChange} />
-          </div>
-
-          <div className="input-group">
-            <label htmlFor="edit-protocol">{t('th_protocol')}</label>
-            <select id="edit-protocol" name="protocol" value={formData.protocol} onChange={handleChange}>
-              <option value="tcp">TCP</option>
-              <option value="udp">UDP</option>
-            </select>
-          </div>
-          <div className="input-group">
-            <label htmlFor="edit-ovpn_port">{t('ovpnPort')}</label>
-            <input type="number" id="edit-ovpn_port" name="ovpn_port" value={formData.ovpn_port} onChange={handleChange} required />
-          </div>
-          <div className="input-group">
-            <label htmlFor="edit-key">{t('key')}</label>
-            <input type="text" id="edit-key" name="key" value={formData.key} onChange={handleChange} required />
-          </div>
-          <div className="node-enable-row">
-            <div>
-              <span className="node-enable-title">{t('status_active')}</span>
-              <span className="node-enable-description">
-                {formData.status ? t('nodeEnabledDescription', 'Node is enabled') : t('nodeDisabledDescription', 'Node is disabled')}
-              </span>
+          <div className="modal-body">
+            <div className="field">
+              <label className="field-label" htmlFor="edit-node-name">{t('nodeName')}</label>
+              <input className="input" type="text" id="edit-node-name" name="name" value={formData.name} onChange={handleChange} required autoFocus />
             </div>
-            <label className="node-switch" htmlFor="edit-status">
-              <input
-                type="checkbox"
-                id="edit-status"
-                name="status"
-                checked={formData.status}
-                onChange={handleChange}
-              />
-              <span className="node-switch-track" aria-hidden="true">
-                <span className="node-switch-thumb" />
-              </span>
-            </label>
+
+            <div className="form-grid-2">
+              <div className="field">
+                <label className="field-label" htmlFor="edit-node-address">{t('th_address')}</label>
+                <input className="input mono" type="text" id="edit-node-address" name="address" value={formData.address} onChange={handleChange} dir="ltr" required />
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="edit-node-port">{t('nodePort')}</label>
+                <input className="input mono" type="number" id="edit-node-port" name="port" value={formData.port} onChange={handleChange} required />
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="field">
+                <label className="field-label" htmlFor="edit-node-protocol">{t('th_protocol')}</label>
+                <select className="input" id="edit-node-protocol" name="protocol" value={formData.protocol} onChange={handleChange}>
+                  <option value="tcp">TCP</option>
+                  <option value="udp">UDP</option>
+                </select>
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="edit-node-ovpn-port">{t('ovpnPort')}</label>
+                <input className="input mono" type="number" id="edit-node-ovpn-port" name="ovpn_port" value={formData.ovpn_port} onChange={handleChange} required />
+              </div>
+            </div>
+
+            <div className="field">
+              <label className="field-label" htmlFor="edit-node-tunnel-address">
+                {t('tunnelAddress')}
+                <span className="field-label-hint">({t('optional')})</span>
+              </label>
+              <input className="input mono" type="text" id="edit-node-tunnel-address" name="tunnel_address" value={formData.tunnel_address} onChange={handleChange} dir="ltr" />
+            </div>
+
+            <div className="field">
+              <label className="field-label" htmlFor="edit-node-key">{t('key')}</label>
+              <input className="input mono" type="text" id="edit-node-key" name="key" value={formData.key} onChange={handleChange} dir="ltr" required />
+            </div>
+
+            <div className="node-enable-row">
+              <div>
+                <span className="node-enable-title">{t('status_active')}</span>
+                <span className="node-enable-description">
+                  {formData.status ? t('nodeEnabledDescription') : t('nodeDisabledDescription')}
+                </span>
+              </div>
+              <label className="node-switch" htmlFor="edit-node-status">
+                <input
+                  type="checkbox"
+                  id="edit-node-status"
+                  name="status"
+                  checked={formData.status}
+                  onChange={handleChange}
+                />
+                <span className="node-switch-track" aria-hidden="true">
+                  <span className="node-switch-thumb" />
+                </span>
+              </label>
+            </div>
+
+            {error && (
+              <div className="notice danger" role="alert">
+                <AlertIcon size={16} />
+                <span>{error}</span>
+              </div>
+            )}
           </div>
 
           <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn btn-secondary">{t('cancelButton')}</button>
-            <LoadingButton isLoading={isLoading} type="submit" className="btn">
-              {t('updateNodeButton', 'Update Node')}
+            <button type="button" onClick={onClose} className="btn btn-secondary" disabled={isLoading}>
+              {t('cancelButton')}
+            </button>
+            <LoadingButton isLoading={isLoading} type="submit" className="btn btn-primary">
+              {t('updateNodeButton')}
             </LoadingButton>
           </div>
-          {error && <p className="error-message">{error}</p>}
         </form>
       </div>
     </div>

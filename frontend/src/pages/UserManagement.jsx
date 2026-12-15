@@ -4,11 +4,11 @@ import UserTable from '../components/UserTable';
 import AddUserModal from '../components/AddUserModal';
 import EditUserModal from '../components/EditUserModal';
 import SelectNodeForDownloadModal from '../components/SelectNodeForDownloadModal';
-import UserStatCard from '../components/UserStatCard';
 import Pagination from '../components/Pagination';
-import { FiSearch } from 'react-icons/fi';
-import { BsPersonFill, BsPersonCheckFill, BsPersonXFill } from 'react-icons/bs';
 import { useTranslation } from 'react-i18next';
+import { useConfirm } from '../components/ui/feedback-context';
+import { useToast } from '../components/ui/feedback-context';
+import { PlusIcon, SearchIcon, UsersIcon, CheckCircleIcon, XCircleIcon } from '../components/ui/Icons';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -20,7 +20,8 @@ const UserManagement = () => {
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const { t } = useTranslation();
-
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -33,8 +34,8 @@ const UserManagement = () => {
       } else {
         setUsers([]);
       }
-    } catch (error) {
-      console.error("Error fetching users:", error);
+    } catch (err) {
+      console.error('Error fetching users:', err);
       setUsers([]);
     }
   };
@@ -45,8 +46,8 @@ const UserManagement = () => {
       if (response.data.success && response.data.data) {
         setSubscriptionSettings(response.data.data);
       }
-    } catch (error) {
-      console.error("Error fetching subscription settings:", error);
+    } catch (err) {
+      console.error('Error fetching subscription settings:', err);
     }
   };
 
@@ -56,21 +57,14 @@ const UserManagement = () => {
   }, []);
 
   const userStats = useMemo(() => {
-    const activeUsersCount = users.filter(user => user.is_active).length;
-    const inactiveUsersCount = users.length - activeUsersCount;
-    return {
-      total: users.length,
-      active: activeUsersCount,
-      inactive: inactiveUsersCount,
-    };
+    const activeUsersCount = users.filter((user) => user.is_active).length;
+    return { total: users.length, active: activeUsersCount, inactive: users.length - activeUsersCount };
   }, [users]);
 
-  // Filter and Paginate Data
-  const filteredUsers = useMemo(() => {
-    return users.filter(user =>
-      user.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [users, searchTerm]);
+  const filteredUsers = useMemo(
+    () => users.filter((user) => user.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    [users, searchTerm]
+  );
 
   const totalPages = Math.ceil(filteredUsers.length / ITEMS_PER_PAGE);
 
@@ -85,51 +79,73 @@ const UserManagement = () => {
   };
 
   const handleDelete = async (uuid, name) => {
-    if (!window.confirm(`Are you sure you want to delete user ${name}?`)) return;
+    const ok = await confirm({
+      title: t('deleteUserTitle'),
+      message: t('deleteUserConfirm', { name }),
+      confirmLabel: t('deleteButton'),
+      cancelLabel: t('cancelButton'),
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/users/${uuid}`);
-      alert(`User ${name} deleted successfully.`);
+      toast.success(t('userDeletedSuccess', { name }));
       fetchUsers();
-    } catch (error) {
-      alert('Error deleting user.');
+    } catch {
+      toast.error(t('userDeleteFailed'));
     }
   };
 
   const handleToggleStatus = async (user) => {
     const newStatus = !user.is_active;
-    const statusLabel = newStatus ? 'activate' : 'deactivate';
-    if (!window.confirm(`Are you sure you want to ${statusLabel} user ${user.name}?`)) return;
+    const ok = await confirm({
+      title: newStatus ? t('activateUserTitle') : t('deactivateUserTitle'),
+      message: newStatus
+        ? t('activateUserConfirm', { name: user.name })
+        : t('deactivateUserConfirm', { name: user.name }),
+      confirmLabel: t('confirmButton'),
+      cancelLabel: t('cancelButton'),
+      tone: newStatus ? 'default' : 'danger',
+    });
+    if (!ok) return;
 
     try {
       const response = await apiClient.put(`/users/${user.uuid}/status`, {
         name: user.name,
         status: !user.is_active,
-        expiry_date: null
+        expiry_date: null,
       });
       if (response.data.success) {
-        alert(`User ${statusLabel}d successfully.`);
+        toast.success(newStatus ? t('userActivatedSuccess', { name: user.name }) : t('userDeactivatedSuccess', { name: user.name }));
         fetchUsers();
       } else {
-        alert(`Failed to ${statusLabel} user.`);
+        toast.error(t('userStatusFailed'));
       }
-    } catch (error) {
-      alert(`Error ${statusLabel}ing user.`);
+    } catch {
+      toast.error(t('userStatusFailed'));
     }
   };
 
   const handleResetUsage = async (user) => {
-    if (!window.confirm(`Are you sure you want to reset usage for user ${user.name}?`)) return;
+    const ok = await confirm({
+      title: t('resetUsageTitle'),
+      message: t('resetUsageConfirm', { name: user.name }),
+      confirmLabel: t('resetUsageButton'),
+      cancelLabel: t('cancelButton'),
+      tone: 'default',
+    });
+    if (!ok) return;
 
     try {
       const response = await apiClient.get(`/users/${user.uuid}`);
       if (response.data.success) {
-        alert(`Usage for ${user.name} has been reset.`);
+        toast.success(t('usageResetSuccess', { name: user.name }));
         fetchUsers();
       } else {
-        alert(`Failed to reset usage for ${user.name}.`);
+        toast.error(t('usageResetFailed', { name: user.name }));
       }
-    } catch (error) {
-      alert('Error resetting usage.');
+    } catch {
+      toast.error(t('usageResetFailed', { name: user.name }));
     }
   };
 
@@ -154,7 +170,6 @@ const UserManagement = () => {
     fetchUsers();
   };
 
-  // Generate subscription link for each user
   const getSubscriptionLink = (user) => {
     if (!subscriptionSettings || !user || !user.uuid) return '';
     let prefix = subscriptionSettings.subscription_url_prefix;
@@ -168,50 +183,53 @@ const UserManagement = () => {
   return (
     <div id="users-view" className="view">
       <div className="view-header">
-        <h2>{t('userManagement')}</h2>
-        <button onClick={() => setIsAddModalOpen(true)} className="btn">{t('addNewUser')}</button>
+        <div className="view-heading">
+          <h1 className="view-title">{t('userManagement')}</h1>
+          <p className="view-subtitle">{t('usersSubtitle')}</p>
+        </div>
+        <button type="button" onClick={() => setIsAddModalOpen(true)} className="btn btn-primary">
+          <PlusIcon size={16} />
+          <span>{t('addNewUser')}</span>
+        </button>
       </div>
 
-      <div className="stats-grid" style={{ marginBottom: '30px', display: 'flex', gap: '18px', flexWrap: 'wrap' }}>
-        <UserStatCard
-          icon={<BsPersonFill style={{ fontSize: 28 }} />}
-          label={t('totalUsers')}
-          value={userStats.total}
-          color="#90caf9"
-          className="card-dark"
-        />
-        <UserStatCard
-          icon={<BsPersonCheckFill style={{ fontSize: 28 }} />}
-          label={t('activeUsers')}
-          value={userStats.active}
-          color="#43a047"
-          className="card-dark"
-        />
-        <UserStatCard
-          icon={<BsPersonXFill style={{ fontSize: 28 }} />}
-          label={t('inactiveUsers')}
-          value={userStats.inactive}
-          color="#e53935"
-          className="card-dark"
-        />
+      <div className="kpi-strip summary cols-3" role="group" aria-label={t('userSummary')}>
+        <div className="kpi" data-tone="accent">
+          <span className="kpi-icon-box"><UsersIcon size={18} /></span>
+          <div className="kpi-body">
+            <span className="kpi-label">{t('totalUsers')}</span>
+            <span className="kpi-number">{userStats.total}</span>
+          </div>
+        </div>
+        <div className="kpi" data-tone="success">
+          <span className="kpi-icon-box"><CheckCircleIcon size={18} /></span>
+          <div className="kpi-body">
+            <span className="kpi-label">{t('activeUsers')}</span>
+            <span className="kpi-number">{userStats.active}</span>
+          </div>
+        </div>
+        <div className="kpi" data-tone="danger">
+          <span className="kpi-icon-box"><XCircleIcon size={18} /></span>
+          <div className="kpi-body">
+            <span className="kpi-label">{t('inactiveUsers')}</span>
+            <span className="kpi-number">{userStats.inactive}</span>
+          </div>
+        </div>
       </div>
 
-      <div className="search-pagination-controls">
+      <div className="list-toolbar">
         <div className="search-container">
-          <FiSearch className="search-icon" />
+          <SearchIcon size={16} className="search-icon" />
           <input
-            type="text"
-            placeholder="Search by username..."
+            type="search"
+            placeholder={t('searchByUsername')}
             value={searchTerm}
             onChange={handleSearchChange}
             className="search-input"
+            aria-label={t('searchByUsername')}
           />
         </div>
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-        />
+        <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
       </div>
 
       <UserTable
@@ -222,25 +240,17 @@ const UserManagement = () => {
         onToggleStatus={handleToggleStatus}
         onResetUsage={handleResetUsage}
         getSubscriptionLink={getSubscriptionLink}
+        hasSearch={searchTerm.trim().length > 0}
       />
+
       {isAddModalOpen && (
-        <AddUserModal
-          onClose={() => setIsAddModalOpen(false)}
-          onUserAdded={handleUserAdded}
-        />
+        <AddUserModal onClose={() => setIsAddModalOpen(false)} onUserAdded={handleUserAdded} />
       )}
       {isEditModalOpen && (
-        <EditUserModal
-          user={selectedUser}
-          onClose={() => setIsEditModalOpen(false)}
-          onUserUpdated={handleUserUpdated}
-        />
+        <EditUserModal user={selectedUser} onClose={() => setIsEditModalOpen(false)} onUserUpdated={handleUserUpdated} />
       )}
       {isDownloadModalOpen && (
-        <SelectNodeForDownloadModal
-          user={selectedUser}
-          onClose={() => setIsDownloadModalOpen(false)}
-        />
+        <SelectNodeForDownloadModal user={selectedUser} onClose={() => setIsDownloadModalOpen(false)} />
       )}
     </div>
   );
