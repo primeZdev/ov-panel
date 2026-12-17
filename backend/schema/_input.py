@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from datetime import date
 from typing import Optional
 
@@ -37,3 +37,25 @@ class AdminCreate(BaseModel):
     max_traffic_bytes: Optional[int] = Field(
         default=None, ge=0, le=9_223_372_036_854_775_807
     )
+
+
+class PanelEnvironmentUpdate(BaseModel):
+    ADMIN_USERNAME: Optional[str] = Field(default=None, min_length=3, max_length=64)
+    ADMIN_PASSWORD: Optional[str] = Field(default=None, min_length=5, max_length=128)
+    HOST: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    URLPATH: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    PORT: Optional[int] = Field(default=None, ge=1, le=65535)
+    SSL_KEYFILE: Optional[str] = Field(default=None, max_length=1024)
+    SSL_CERTFILE: Optional[str] = Field(default=None, max_length=1024)
+    DOC: Optional[bool] = None
+    SUBSCRIPTION_URL_PREFIX: Optional[str] = Field(default=None, max_length=2048)
+    SUBSCRIPTION_PATH: Optional[str] = Field(default=None, min_length=1, max_length=128)
+
+    @field_validator("URLPATH", "SUBSCRIPTION_PATH")
+    @classmethod
+    def validate_path_segments(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None:
+            value = value.strip().strip("/")
+            if not value or any(part in {".", ".."} for part in value.split("/")):
+                raise ValueError("Path must contain valid URL segments")
+        return value
