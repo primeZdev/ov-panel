@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiUsers, FiServer } from 'react-icons/fi';
+import { FiGrid, FiUsers, FiServer, FiShield, FiSettings } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 
@@ -25,8 +25,14 @@ const MobileNav = () => {
       )}
       {userRole === 'main_admin' && (
         <NavLink to="/admins" className="mobile-nav-link">
-          <FiUsers size={22} />
+          <FiShield size={22} />
           <span>{t('admins')}</span>
+        </NavLink>
+      )}
+      {userRole === 'main_admin' && (
+        <NavLink to="/settings" className="mobile-nav-link">
+          <FiSettings size={22} />
+          <span>{t('settings')}</span>
         </NavLink>
       )}
     </nav>

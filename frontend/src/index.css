@@ -1015,7 +1015,8 @@ td .btn {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    flex-grow: 1;
+    flex: 1 1 0;
+    min-width: 0;
     height: 100%;
     text-decoration: none;
     color: var(--text-secondary);
@@ -1025,6 +1026,7 @@ td .btn {
   .mobile-nav-link span {
     font-size: 11px;
     margin-top: 4px;
+    white-space: nowrap;
   }
 
   .mobile-nav-link.active {
