@@ -62,34 +62,36 @@ const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, o
               </div>
             </div>
 
-            <div className="entity-details">
-              <div className="entity-detail">
-                <span className="entity-detail-top"><GlobeIcon size={14} /> {t('th_address')}</span>
-                <strong title={node.address} className="mono">{node.address || '-'}</strong>
+            <div className="entity-card-body">
+              <div className="entity-details">
+                <div className="entity-detail">
+                  <span className="entity-detail-top"><GlobeIcon size={14} /> {t('th_address')}</span>
+                  <strong title={node.address} className="mono">{node.address || '-'}</strong>
+                </div>
+                <div className="entity-detail">
+                  <span className="entity-detail-top"><DiskIcon size={14} /> {t('th_protocol')}</span>
+                  <strong>{(node.protocol || '-').toUpperCase()}</strong>
+                </div>
               </div>
-              <div className="entity-detail">
-                <span className="entity-detail-top"><DiskIcon size={14} /> {t('th_protocol')}</span>
-                <strong>{(node.protocol || '-').toUpperCase()}</strong>
-              </div>
-            </div>
 
-            <div className="resource-grid">
-              <div className="resource-item">
-                <div className="resource-heading">
-                  <span><CpuIcon size={14} /> {t('cpuLabel')}</span>
-                  <strong className={getUsageColor(cpu)}>{cpu !== null && Number.isFinite(cpu) ? `${cpu}%` : '-'}</strong>
+              <div className="resource-grid">
+                <div className="resource-item">
+                  <div className="resource-heading">
+                    <span><CpuIcon size={14} /> {t('cpuLabel')}</span>
+                    <strong className={getUsageColor(cpu)}>{cpu !== null && Number.isFinite(cpu) ? `${cpu}%` : '-'}</strong>
+                  </div>
+                  <div className="usage-progress-track">
+                    <div className="usage-progress-bar cpu" style={{ width: `${cpu !== null && Number.isFinite(cpu) ? Math.min(100, Math.max(0, cpu)) : 0}%` }} />
+                  </div>
                 </div>
-                <div className="usage-progress-track">
-                  <div className="usage-progress-bar cpu" style={{ width: `${cpu !== null && Number.isFinite(cpu) ? Math.min(100, Math.max(0, cpu)) : 0}%` }} />
-                </div>
-              </div>
-              <div className="resource-item">
-                <div className="resource-heading">
-                  <span><MemoryIcon size={14} /> {t('ramLabel')}</span>
-                  <strong className={getUsageColor(memory)}>{memory !== null && Number.isFinite(memory) ? `${memory}%` : '-'}</strong>
-                </div>
-                <div className="usage-progress-track">
-                  <div className="usage-progress-bar memory" style={{ width: `${memory !== null && Number.isFinite(memory) ? Math.min(100, Math.max(0, memory)) : 0}%` }} />
+                <div className="resource-item">
+                  <div className="resource-heading">
+                    <span><MemoryIcon size={14} /> {t('ramLabel')}</span>
+                    <strong className={getUsageColor(memory)}>{memory !== null && Number.isFinite(memory) ? `${memory}%` : '-'}</strong>
+                  </div>
+                  <div className="usage-progress-track">
+                    <div className="usage-progress-bar memory" style={{ width: `${memory !== null && Number.isFinite(memory) ? Math.min(100, Math.max(0, memory)) : 0}%` }} />
+                  </div>
                 </div>
               </div>
             </div>

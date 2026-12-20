@@ -38,7 +38,7 @@ export const ConfirmProvider = ({ children }) => {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {request && (
-        <div className="modal-overlay" onClick={() => finish(false)}>
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && finish(false)}>
           <div
             className="modal confirm-modal"
             role="alertdialog"

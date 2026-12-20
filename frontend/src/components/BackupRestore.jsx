@@ -179,7 +179,7 @@ const BackupRestoreModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay backup-modal-overlay" onClick={handleClose}>
+    <div className="modal-overlay backup-modal-overlay" onClick={(e) => e.target === e.currentTarget && handleClose()}>
       <div
         className="modal backup-restore-modal"
         role="dialog"

@@ -584,7 +584,10 @@ main {
 .view {
   display: flex;
   flex-direction: column;
-  animation: view-enter var(--dur-3) var(--ease-out) both;
+  /* Fill mode is `backwards` only: after the entrance ends no transform is
+     kept on .view, so position: fixed descendants (modal overlays) always
+     resolve against the viewport. */
+  animation: view-enter var(--dur-3) var(--ease-out) backwards;
 }
 
 @keyframes view-enter {
@@ -1646,6 +1649,7 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+  margin-top: var(--space-4);
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
@@ -1736,12 +1740,16 @@ main {
   overflow: hidden;
 }
 
+/* One grid for the whole list: identity | data | actions. Every row keeps
+   the same three tracks, so avatars, data and action buttons line up
+   vertically even when one row has a button and the next only a menu. */
 .entity-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(190px, 1.05fr) minmax(240px, 1.2fr) minmax(200px, 1fr) auto;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 3.2fr) 224px;
+  grid-template-areas: 'head body actions';
   align-items: center;
-  gap: var(--space-5);
+  column-gap: var(--space-5);
   min-height: 82px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--line-hairline);
@@ -1754,6 +1762,44 @@ main {
 
 .entity-card:hover {
   background: var(--bg-raised);
+}
+
+.entity-card-header {
+  grid-area: head;
+}
+
+.entity-card-body {
+  grid-area: body;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.entity-card-actions {
+  grid-area: actions;
+  justify-self: end;
+}
+
+/* At 1180px and below the actions drop below the data inside the same
+   right-hand column; the body keeps a single column at that width. */
+@media (max-width: 1180px) {
+  .entity-card {
+    grid-template-columns: minmax(170px, 1fr) minmax(0, 2.6fr);
+    grid-template-areas:
+      'head body'
+      'head actions';
+    row-gap: 10px;
+  }
+
+  .entity-card-body {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+
+  .entity-card-actions {
+    justify-self: start;
+  }
 }
 
 .entity-card-header {
@@ -1860,6 +1906,11 @@ main {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   min-width: 0;
+}
+
+.node-card .entity-details {
+  align-content: start;
+  row-gap: 10px;
 }
 
 .entity-detail {
@@ -2008,8 +2059,10 @@ main {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: nowrap;
   gap: 6px;
   min-height: 34px;
+  min-width: 0;
 }
 
 .entity-secondary-action {
@@ -2130,23 +2183,31 @@ main {
   border-color: var(--line);
 }
 
+/* The menu is portalled to <body> and positioned in viewport coordinates
+   from the trigger rect, so no scroll container can clip it. It grows out
+   of the trigger's corner via the --menu-origin-* custom properties. */
 .actions-dropdown-menu {
-  position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + 6px);
-  min-width: 190px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  min-width: 196px;
   padding: 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
   background: var(--bg-overlay);
   box-shadow: var(--shadow-pop);
-  z-index: 60;
-  animation: menu-in var(--dur-1) var(--ease-out) both;
-  transform-origin: top right;
+  z-index: 150;
+  transform-origin: var(--menu-origin-x, 100%) var(--menu-origin-y, top);
 }
 
-[dir='rtl'] .actions-dropdown-menu {
-  transform-origin: top left;
+.actions-dropdown-menu.is-measuring {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.actions-dropdown-menu.is-open {
+  animation: menu-in var(--dur-1) var(--ease-out) backwards;
 }
 
 @keyframes menu-in {
@@ -2191,6 +2252,14 @@ main {
   color: var(--ink-muted);
 }
 
+.actions-dropdown-item .action-label,
+.actions-dropdown-modal-item .action-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .actions-dropdown-item:hover .action-icon {
   color: var(--ink-secondary);
 }
@@ -2217,6 +2286,14 @@ main {
 
 .actions-dropdown-item.secondary-action {
   color: var(--ink-secondary);
+}
+
+.actions-dropdown-item.warning-action .action-icon {
+  color: var(--warning);
+}
+
+.actions-dropdown-item.success-action .action-icon {
+  color: var(--success);
 }
 
 /* Mobile action sheet */
@@ -2309,6 +2386,9 @@ main {
 
 .actions-dropdown-modal-item.danger-action {
   color: var(--danger);
+  border-top: 1px solid var(--line-hairline);
+  margin-top: 4px;
+  padding-top: 14px;
 }
 
 .actions-dropdown-modal-item.warning-action {
@@ -2372,7 +2452,7 @@ main {
   background: var(--bg-surface);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
-  animation: modal-in var(--dur-3) var(--ease-out) both;
+  animation: modal-in var(--dur-3) var(--ease-out) backwards;
 }
 
 @keyframes modal-in {
@@ -3080,6 +3160,16 @@ main {
   transition: border-color var(--dur-1) ease, background-color var(--dur-1) ease;
 }
 
+/* quota meters inside the admin stat cells */
+.admin-card-stat {
+  position: relative;
+}
+
+.admin-stat-meter {
+  margin-top: 10px;
+  height: 3px;
+}
+
 .entity-card.admin-card:hover {
   border-color: var(--line-strong);
   background: var(--bg-surface);
@@ -3204,43 +3294,7 @@ main {
   display: none;
 }
 
-.btn-admin-edit,
-.btn-admin-delete {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: color var(--dur-1) ease, border-color var(--dur-1) ease,
-    background-color var(--dur-1) ease;
-}
-
-.btn-admin-edit {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink-secondary);
-}
-
-.btn-admin-edit:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.btn-admin-delete {
-  border: 1px solid var(--danger-line);
-  background: transparent;
-  color: var(--danger);
-}
-
-.btn-admin-delete:hover {
-  background: var(--danger-wash);
-}
+/* Admin card buttons reuse .entity-secondary-action / .entity-danger-action */
 
 /* --------------------------------------------------------------------------
    Status strips (inline notices)
@@ -3312,7 +3366,7 @@ main {
   background: var(--bg-surface);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
-  animation: modal-in var(--dur-3) var(--ease-out) both;
+  animation: modal-in var(--dur-3) var(--ease-out) backwards;
 }
 
 .update-modal-header {
@@ -3515,13 +3569,7 @@ main {
   }
 
   .entity-card {
-    grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr) minmax(180px, 1fr);
-  }
-
-  .entity-card-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    margin-top: -6px;
+    grid-template-columns: minmax(170px, 1fr) minmax(0, 2.6fr);
   }
 }
 
@@ -3649,16 +3697,23 @@ main {
   }
 
   .entity-card {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'body'
+      'actions';
     gap: 12px;
     padding: 14px;
   }
 
+  .entity-card-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
   .entity-card-actions {
+    justify-self: stretch;
     justify-content: flex-start;
-    margin-top: 0;
   }
 
   .entity-details,
@@ -3877,7 +3932,7 @@ main {
   line-height: 1.5;
   box-shadow: var(--shadow-pop);
   pointer-events: auto;
-  animation: toast-in var(--dur-3) var(--ease-out) both;
+  animation: toast-in var(--dur-3) var(--ease-out) backwards;
 }
 
 [dir='rtl'] .toast {

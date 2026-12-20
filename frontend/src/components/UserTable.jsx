@@ -121,29 +121,31 @@ const UserTable = ({ users, onDelete, onDownload, onEdit, onToggleStatus, onRese
               </div>
             </div>
 
-            <div className="entity-details">
-              <div className="entity-detail">
-                <span className="entity-detail-top"><ClockIcon size={14} /> {t('th_expiryDate')}</span>
-                <strong className={expiryTone} title={expiryDate && !Number.isNaN(expiryDate.getTime()) ? expiryDate.toLocaleDateString('en-CA') : expiryText}>
-                  {expiryText}
-                </strong>
+            <div className="entity-card-body">
+              <div className="entity-details">
+                <div className="entity-detail">
+                  <span className="entity-detail-top"><ClockIcon size={14} /> {t('th_expiryDate')}</span>
+                  <strong className={expiryTone} title={expiryDate && !Number.isNaN(expiryDate.getTime()) ? expiryDate.toLocaleDateString('en-CA') : expiryText}>
+                    {expiryText}
+                  </strong>
+                </div>
+                <div className="entity-detail">
+                  <span className="entity-detail-top"><UserIcon size={14} /> {t('th_owner')}</span>
+                  <strong dir="auto">{user.owner || '-'}</strong>
+                </div>
               </div>
-              <div className="entity-detail">
-                <span className="entity-detail-top"><UserIcon size={14} /> {t('th_owner')}</span>
-                <strong dir="auto">{user.owner || '-'}</strong>
-              </div>
-            </div>
 
-            <div className="entity-usage-block">
-              <div className="entity-usage-heading">
-                <span><DiskIcon size={14} /> {t('th_totalTraffic')}</span>
-                <strong dir="ltr">{formatTrafficUsage(user.used, user.total)}</strong>
-              </div>
-              <div className="usage-progress-track" role="progressbar" aria-valuenow={Math.round(trafficPercent)} aria-valuemin={0} aria-valuemax={100}>
-                <div
-                  className={`usage-progress-bar ${trafficPercent >= 90 ? 'danger' : trafficPercent >= 70 ? 'warning' : ''}`}
-                  style={{ width: `${trafficPercent}%` }}
-                />
+              <div className="entity-usage-block">
+                <div className="entity-usage-heading">
+                  <span><DiskIcon size={14} /> {t('th_totalTraffic')}</span>
+                  <strong dir="ltr">{formatTrafficUsage(user.used, user.total)}</strong>
+                </div>
+                <div className="usage-progress-track" role="progressbar" aria-valuenow={Math.round(trafficPercent)} aria-valuemin={0} aria-valuemax={100}>
+                  <div
+                    className={`usage-progress-bar ${trafficPercent >= 90 ? 'danger' : trafficPercent >= 70 ? 'warning' : ''}`}
+                    style={{ width: `${trafficPercent}%` }}
+                  />
+                </div>
               </div>
             </div>
 

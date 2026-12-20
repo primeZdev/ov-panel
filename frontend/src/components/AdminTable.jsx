@@ -8,6 +8,13 @@ import {
   SearchIcon,
 } from './ui/Icons';
 
+const usagePercent = (used, limit) => {
+  const u = Number(used);
+  const l = Number(limit);
+  if (!Number.isFinite(u) || !Number.isFinite(l) || l <= 0) return 0;
+  return Math.min(100, Math.max(0, (u / l) * 100));
+};
+
 const AdminTable = ({ admins, isLoading, onEdit, onDelete, hasSearch }) => {
   const { t } = useTranslation();
 
@@ -53,6 +60,9 @@ const AdminTable = ({ admins, isLoading, onEdit, onDelete, hasSearch }) => {
                   {admin.max_users ?? t('unlimited')}
                 </strong>
               </div>
+              <div className="usage-progress-track admin-stat-meter" aria-hidden="true">
+                <div className="usage-progress-bar" style={{ width: `${usagePercent(admin.users_count, admin.max_users)}%` }} />
+              </div>
             </div>
 
             <div className="admin-card-stat">
@@ -67,16 +77,22 @@ const AdminTable = ({ admins, isLoading, onEdit, onDelete, hasSearch }) => {
                     : `${(Number(admin.max_traffic_bytes) / 1024 ** 3).toFixed(2)} GB`}
                 </strong>
               </div>
+              <div className="usage-progress-track admin-stat-meter" aria-hidden="true">
+                <div
+                  className={`usage-progress-bar ${usagePercent(admin.traffic_allocated_bytes, admin.max_traffic_bytes) >= 90 ? 'danger' : usagePercent(admin.traffic_allocated_bytes, admin.max_traffic_bytes) >= 70 ? 'warning' : ''}`}
+                  style={{ width: `${usagePercent(admin.traffic_allocated_bytes, admin.max_traffic_bytes)}%` }}
+                />
+              </div>
             </div>
           </div>
 
           <div className="entity-card-actions admin-card-actions">
-            <button type="button" onClick={() => onEdit(admin)} className="btn-admin-edit" title={t('editButton')}>
-              <EditIcon size={14} />
+            <button type="button" onClick={() => onEdit(admin)} className="entity-secondary-action btn-admin-edit" title={t('editButton')}>
+              <EditIcon size={15} />
               <span>{t('editButton')}</span>
             </button>
-            <button type="button" onClick={() => onDelete(admin)} className="btn-admin-delete" title={t('deleteButton')}>
-              <DeleteIcon size={14} />
+            <button type="button" onClick={() => onDelete(admin)} className="entity-danger-action btn-admin-delete" title={t('deleteButton')}>
+              <DeleteIcon size={15} />
               <span>{t('deleteButton')}</span>
             </button>
           </div>

@@ -84,7 +84,7 @@ const NodeLogsModal = ({ node, isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={handleClose}>
+    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && handleClose()}>
       <div className="modal logs-modal" role="dialog" aria-modal="true" aria-labelledby="logs-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-heading">
