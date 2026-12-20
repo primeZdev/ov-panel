@@ -16,6 +16,9 @@
     <a href="https://github.com/primeZdev/ov-panel/releases/latest" target="_blank">
       <img alt="Latest Release" src="https://img.shields.io/github/v/release/primeZdev/ov-panel?style=for-the-badge&logo=github&label=Release" />
     </a>
+    <a href="https://nowpayments.io/donation/primeZdev" target="_blank">
+      <img alt="Donate and support the project" src="https://img.shields.io/badge/Donate-Support%20the%20Project-ff69b4?style=for-the-badge&logo=buymeacoffee" />
+    </a>
   </p>
 </div>
 
@@ -69,3 +72,9 @@ You can install OV-Node on a fresh Ubuntu/Debian system with a single command:
 ```bash
 bash <(curl -s https://raw.githubusercontent.com/primeZdev/ov-node/main/install.sh)
 ```
+
+## 💖 Support the Project
+
+If you find OV-Panel useful, you can support its development:
+
+[![Donate and support the project](https://img.shields.io/badge/Donate-Support%20the%20Project-ff69b4?style=for-the-badge&logo=buymeacoffee)](https://nowpayments.io/donation/primeZdev)
