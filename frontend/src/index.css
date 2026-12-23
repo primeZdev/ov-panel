@@ -3674,13 +3674,26 @@ main {
     justify-content: center;
     gap: 3px;
     flex: 1 1 0;
+    min-width: 0;
     min-height: 50px;
+    padding-inline: 4px;
     border-radius: var(--r-md);
     text-decoration: none;
     color: var(--ink-muted);
     font-size: 0.6875rem;
     font-weight: 600;
     transition: color var(--dur-1) ease, background-color var(--dur-1) ease;
+  }
+
+  .mobile-nav-link span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-nav-link svg {
+    flex: 0 0 auto;
   }
 
   .mobile-nav-link.active {

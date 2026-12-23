@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
-import { DashboardIcon, UsersIcon, ServerIcon, ShieldIcon } from './ui/Icons';
+import { DashboardIcon, UsersIcon, ServerIcon, ShieldIcon, SettingsIcon } from './ui/Icons';
 
 const MobileNav = () => {
   const { t } = useTranslation();
@@ -27,6 +27,12 @@ const MobileNav = () => {
         <NavLink to="/admins" className="mobile-nav-link">
           <ShieldIcon size={20} />
           <span>{t('admins')}</span>
+        </NavLink>
+      )}
+      {userRole === 'main_admin' && (
+        <NavLink to="/settings" className="mobile-nav-link">
+          <SettingsIcon size={20} />
+          <span>{t('panelSettings')}</span>
         </NavLink>
       )}
     </nav>

@@ -7,6 +7,7 @@ import {
   UsersIcon,
   ServerIcon,
   ShieldIcon,
+  SettingsIcon,
 } from './ui/Icons';
 
 const NavItem = ({ to, end, icon, label }) => (
@@ -38,6 +39,9 @@ const Sidebar = () => {
           )}
           {userRole === 'main_admin' && (
             <NavItem to="/admins" icon={<ShieldIcon size={19} />} label={t('adminManagement')} />
+          )}
+          {userRole === 'main_admin' && (
+            <NavItem to="/settings" icon={<SettingsIcon size={19} />} label={t('panelSettings')} />
           )}
         </ul>
       </nav>

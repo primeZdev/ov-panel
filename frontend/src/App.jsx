@@ -7,6 +7,7 @@ import ServerStats from './pages/ServerStats';
 import UserManagement from './pages/UserManagement';
 import NodeManagement from './pages/NodeManagement';
 import AdminManagement from './pages/AdminManagement';
+import PanelSettings from './pages/PanelSettings';
 
 import favicon from './assets/fav.webp';
 
@@ -39,6 +40,7 @@ function App() {
         <Route path="users" element={<UserManagement />} />
         {userRole !== 'admin' && <Route path="nodes" element={<NodeManagement />} />}
         {userRole === 'main_admin' && <Route path="admins" element={<AdminManagement />} />}
+        {userRole === 'main_admin' && <Route path="settings" element={<PanelSettings />} />}
       </Route>
       <Route path="*" element={<Navigate to={isAuthenticated ? "/" : "/login"} />} />
     </Routes>

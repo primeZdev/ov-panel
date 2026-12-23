@@ -53,6 +53,8 @@ import {
   LuWifi,
   LuListFilter,
   LuArrowLeft,
+  LuSettings,
+  LuSave,
 } from 'react-icons/lu';
 
 export {
@@ -108,4 +110,6 @@ export {
   LuLaptop as DesktopIcon,
   LuListFilter as FilterIcon,
   LuArrowLeft as ArrowLeftIcon,
+  LuSettings as SettingsIcon,
+  LuSave as SaveIcon,
 };

@@ -1,0 +1,241 @@
+/* Panel Settings — environment editor
+   Written against the redesign tokens (see index.css :root) so the page
+   shares the same surfaces, lines, radii and motion as the rest of the panel. */
+
+.panel-settings-view {
+  max-width: 860px;
+  padding-bottom: var(--space-8);
+}
+
+.env-notice,
+.env-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+
+.env-notice svg,
+.env-feedback svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.env-notice p {
+  margin: 0;
+}
+
+.env-notice {
+  color: var(--warning);
+  border-color: var(--warning-line);
+  background: var(--warning-wash);
+}
+
+.env-notice p {
+  color: var(--ink-secondary);
+}
+
+.env-feedback-success {
+  color: var(--success);
+  border-color: var(--success-line);
+  background: var(--success-wash);
+}
+
+.env-feedback-success span {
+  color: var(--ink);
+}
+
+.env-feedback-error {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background: var(--danger-wash);
+}
+
+.env-feedback-error span {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.env-settings-card {
+  padding: 0;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-scrim);
+  overflow: hidden;
+}
+
+.env-settings-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--bg-sunken);
+}
+
+.env-settings-tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--ink-secondary);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color var(--dur-1) ease, background-color var(--dur-1) ease,
+    border-color var(--dur-1) ease;
+}
+
+.env-settings-tab:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.env-settings-tab.active {
+  color: var(--accent);
+  background: var(--accent-wash);
+  border-color: var(--accent-line);
+}
+
+.env-settings-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+.env-settings-tab-viewport {
+  overflow: hidden;
+  transition: height var(--dur-3) var(--ease-out);
+}
+
+.env-settings-tab-content {
+  padding: var(--space-6);
+}
+
+.env-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.env-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.env-field label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.env-field input:not([type='checkbox']),
+.env-field select {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-input);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  transition: border-color var(--dur-1) ease, box-shadow var(--dur-1) ease;
+}
+
+.env-field input:not([type='checkbox']):hover,
+.env-field select:hover {
+  border-color: var(--line-strong);
+}
+
+.env-field input:not([type='checkbox']):focus,
+.env-field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+.env-field input::placeholder {
+  color: var(--ink-muted);
+}
+
+.env-checkbox-field {
+  justify-content: flex-end;
+}
+
+.env-checkbox-label {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: 0 !important;
+  cursor: pointer;
+  color: var(--ink) !important;
+}
+
+.env-checkbox-label input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.env-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}
+
+.env-spin {
+  animation: env-settings-spin 1s linear infinite;
+}
+
+@keyframes env-settings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .env-settings-card {
+    border-radius: var(--r-md);
+  }
+
+  .env-settings-tabs {
+    gap: 2px;
+    padding: 4px;
+  }
+
+  .env-settings-tab {
+    padding: 8px 6px;
+    font-size: var(--text-xs);
+  }
+
+  .env-settings-tab-content {
+    padding: var(--space-4);
+  }
+
+  .env-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .env-settings-actions .btn {
+    width: 100%;
+  }
+}
