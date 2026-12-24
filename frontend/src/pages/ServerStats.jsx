@@ -1,10 +1,19 @@
 import { useState, useEffect, useMemo } from 'react';
 import apiClient from '../services/api';
-import { FiCpu, FiHardDrive, FiClock, FiServer, FiCheckCircle, FiXCircle, FiUsers, FiDatabase } from 'react-icons/fi';
-import { BsDeviceSsd } from "react-icons/bs";
 import { useTranslation } from 'react-i18next';
 import BackupRestoreModal from '../components/BackupRestore';
 import { useAuth } from '../context/AuthContext';
+import {
+  CpuIcon,
+  MemoryIcon,
+  DiskIcon,
+  ClockIcon,
+  ServerIcon,
+  UsersIcon,
+  DatabaseIcon,
+  ArrowRightIcon,
+  DashboardIcon,
+} from '../components/ui/Icons';
 
 const formatBytes = (bytes, decimals = 2) => {
   if (bytes === 0) return '0 Bytes';
@@ -17,39 +26,40 @@ const formatBytes = (bytes, decimals = 2) => {
 
 const formatUptime = (seconds) => {
   const d = Math.floor(seconds / (3600 * 24));
-  const h = Math.floor(seconds % (3600 * 24) / 3600);
-  return `${d}d ${h}h`;
+  const h = Math.floor((seconds % (3600 * 24)) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return { days: d, hours: h, minutes: m };
 };
 
-const StatCard = ({ icon, label, value, subValue, className, color, progress, onClick, clickable }) => {
-  return (
-    <div
-      className={`stat-card ${className} ${clickable ? 'clickable' : ''}`}
-      onClick={onClick}
-      style={clickable ? { cursor: 'pointer' } : {}}
-    >
-      <div className="icon-background" style={{ backgroundColor: color ? `${color}20` : 'var(--accent-color-transparent)' }}>
-        {icon}
-      </div>
-      <div className="stat-card-content">
-        <span>{label}</span>
-        <h3 style={{ color }}>{value}</h3>
-        {subValue && <p>{subValue}</p>}
-        {progress !== undefined && (
-          <div className="stat-progress" style={{ marginTop: '8px' }}>
-            <div
-              className="stat-progress-bar"
-              style={{
-                width: `${Math.min(100, Math.max(0, progress))}%`,
-                backgroundColor: color || 'var(--accent-color)'
-              }}
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  );
+const meterTone = (percent) => {
+  if (percent >= 90) return 'danger';
+  if (percent >= 75) return 'warning';
+  return 'accent';
 };
+
+const Kpi = ({ icon, label, value, unit, meta, metaRight, percent, tone = 'accent' }) => (
+  <div className="kpi" data-tone={tone}>
+    <div className="kpi-top">
+      <span className="kpi-icon">{icon}</span>
+      <span>{label}</span>
+    </div>
+    <div className="kpi-value">
+      {value}
+      {unit && <small>{unit}</small>}
+    </div>
+    {percent !== undefined ? (
+      <div className={`kpi-meter tone-${tone}`}>
+        <span style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+      </div>
+    ) : null}
+    {(meta || metaRight) && (
+      <div className="kpi-meta">
+        <span>{meta}</span>
+        {metaRight && <strong>{metaRight}</strong>}
+      </div>
+    )}
+  </div>
+);
 
 const ServerStats = () => {
   const [stats, setStats] = useState(null);
@@ -63,44 +73,35 @@ const ServerStats = () => {
 
   const nodeStats = useMemo(() => {
     const activeCount = nodes.filter((node) => nodeInfo[node.id]?.status === 'active').length;
-    return {
-      total: nodes.length,
-      active: activeCount,
-      inactive: nodes.length - activeCount,
-    };
+    return { total: nodes.length, active: activeCount, inactive: nodes.length - activeCount };
   }, [nodes, nodeInfo]);
 
   const userStats = useMemo(() => {
-    const activeUsers = users.filter(user => user.is_active).length;
-    const inactiveUsers = users.length - activeUsers;
-    return {
-      total: users.length,
-      active: activeUsers,
-      inactive: inactiveUsers,
-    };
+    const activeUsers = users.filter((user) => user.is_active).length;
+    return { total: users.length, active: activeUsers, inactive: users.length - activeUsers };
   }, [users]);
 
   useEffect(() => {
     if (!nodes.length) {
       setNodeInfo({});
-      return;
+      return undefined;
     }
 
     let intervalId;
     const fetchAllNodeStatus = async () => {
       const info = {};
-      await Promise.all(nodes.map(async (node) => {
-        try {
-          const res = await apiClient.get(`/nodes/${node.id}/status/`);
-          info[node.id] = {
-            status: res.data.success && res.data.data?.status === 'active'
-              ? 'active'
-              : 'inactive',
-          };
-        } catch {
-          info[node.id] = { status: 'inactive' };
-        }
-      }));
+      await Promise.all(
+        nodes.map(async (node) => {
+          try {
+            const res = await apiClient.get(`/nodes/${node.id}/status/`);
+            info[node.id] = {
+              status: res.data.success && res.data.data?.status === 'active' ? 'active' : 'inactive',
+            };
+          } catch {
+            info[node.id] = { status: 'inactive' };
+          }
+        })
+      );
       setNodeInfo(info);
     };
 
@@ -112,13 +113,12 @@ const ServerStats = () => {
   useEffect(() => {
     const fetchServerData = async () => {
       try {
-
         const response = await apiClient.get('/server/info');
         if (response.data.success) {
           setStats(response.data.data);
         }
       } catch (error) {
-        console.error("Error fetching server info:", error);
+        console.error('Error fetching server info:', error);
       }
     };
 
@@ -129,7 +129,7 @@ const ServerStats = () => {
           setNodes(response.data.data || []);
         }
       } catch (error) {
-        console.error("Error fetching nodes:", error);
+        console.error('Error fetching nodes:', error);
       }
     };
 
@@ -140,7 +140,7 @@ const ServerStats = () => {
           setUsers(response.data.data || []);
         }
       } catch (error) {
-        console.error("Error fetching users:", error);
+        console.error('Error fetching users:', error);
       }
     };
 
@@ -148,120 +148,135 @@ const ServerStats = () => {
     fetchNodes();
     fetchUsers();
     const intervalId = setInterval(fetchServerData, 5000);
-
     return () => clearInterval(intervalId);
   }, []);
 
   if (!stats) {
-    return <div>Loading server information...</div>;
+    return (
+      <div id="dashboard-view" className="view">
+        <div className="view-header">
+          <div className="view-heading">
+            <h1 className="view-title">{t('dashboard')}</h1>
+          </div>
+        </div>
+        <div className="loading-block">
+          <span className="spinner" aria-hidden="true" />
+          <span>{t('loading')}</span>
+        </div>
+      </div>
+    );
   }
+
+  const cpu = Number(stats.cpu) || 0;
+  const mem = Number(stats.memory_percent) || 0;
+  const disk = Number(stats.disk_percent) || 0;
+  const up = formatUptime(stats.uptime || 0);
+  const upLabel = `${up.days}${t('unitDays')}`;
+  const upSub = `${up.hours}${t('unitHours')} ${up.minutes}${t('unitMinutes')}`;
 
   return (
     <div id="dashboard-view" className="view">
       <div className="view-header">
-        <h2>{t('dashboard')}</h2>
+        <div className="view-heading">
+          <h1 className="view-title">{t('dashboard')}</h1>
+          <p className="view-subtitle">{t('dashboardSubtitle')}</p>
+        </div>
+        <div className="refresh-hint">
+          <span className="live-dot" aria-hidden="true" />
+          <span>{t('liveEvery5s')}</span>
+        </div>
       </div>
 
-      <h3 className="section-title">{t('server')}</h3>
-      <div className="stats-grid">
-        <StatCard
-          icon={<FiCpu className="icon" />}
-          label={t('averageCPU')}
-          value={`${stats.cpu.toFixed(1)}%`}
-          subValue={t('currentUsage')}
-          className="card-orange"
-          color="var(--accent-color)"
-          progress={stats.cpu}
-        />
-        <StatCard
-          icon={<BsDeviceSsd className="icon" />}
-          label={t('memory')}
-          value={`${stats.memory_percent.toFixed(1)}%`}
-          subValue={`${formatBytes(stats.memory_used)} / ${formatBytes(stats.memory_total)}`}
-          className="card-green"
-          color="var(--success-color)"
-          progress={stats.memory_percent}
-        />
-        <StatCard
-          icon={<FiHardDrive className="icon" />}
-          label={t('disk')}
-          value={`${stats.disk_percent.toFixed(1)}%`}
-          subValue={`${formatBytes(stats.disk_used)} / ${formatBytes(stats.disk_total)}`}
-          className="card-blue"
-          color="var(--info-color)"
-          progress={stats.disk_percent}
-        />
-        <StatCard
-          icon={<FiClock className="icon" />}
-          label={t('uptime')}
-          value={formatUptime(stats.uptime)}
-          subValue={t('sinceLastBoot')}
-          className="card-blue"
-          color="var(--info-color)"
-        />
-        {canManageBackups && (
-          <StatCard
-            icon={<FiDatabase className="icon" />}
-            label={t('backupRestore')}
-            value={t('manage')}
-            subValue={t('databaseBackups')}
-            className="card-purple"
-            color="#a855f7"
-            onClick={() => setShowBackupModal(true)}
-            clickable
+      <section className="section-block" aria-labelledby="server-heading">
+        <div className="section-heading">
+          <h2 className="section-title" id="server-heading">{t('server')}</h2>
+          <span className="section-caption">{t('serverCaption')}</span>
+        </div>
+        <div className="kpi-strip">
+          <Kpi
+            icon={<CpuIcon size={15} />}
+            label={t('averageCPU')}
+            value={cpu.toFixed(1)}
+            unit="%"
+            percent={cpu}
+            tone={meterTone(cpu)}
+            meta={t('currentUsage')}
           />
-        )}
-      </div>
+          <Kpi
+            icon={<MemoryIcon size={15} />}
+            label={t('memory')}
+            value={mem.toFixed(1)}
+            unit="%"
+            percent={mem}
+            tone={meterTone(mem)}
+            meta={`${formatBytes(stats.memory_used)} / ${formatBytes(stats.memory_total)}`}
+          />
+          <Kpi
+            icon={<DiskIcon size={15} />}
+            label={t('disk')}
+            value={disk.toFixed(1)}
+            unit="%"
+            percent={disk}
+            tone={meterTone(disk)}
+            meta={`${formatBytes(stats.disk_used)} / ${formatBytes(stats.disk_total)}`}
+          />
+          <Kpi
+            icon={<ClockIcon size={15} />}
+            label={t('uptime')}
+            value={upLabel}
+            meta={upSub}
+          />
+        </div>
+      </section>
 
-      <h3 className="section-title">{t('nodes')}</h3>
-      <div className="stats-grid">
-        <StatCard
-          icon={<FiServer className="icon" />}
-          label={t('nodesTotal')}
-          value={nodeStats.total}
-          className="card-orange"
-          color="var(--accent-color)"
-        />
-        <StatCard
-          icon={<FiCheckCircle className="icon" />}
-          label={t('nodesActive')}
-          value={nodeStats.active}
-          className="card-green"
-          color="var(--success-color)"
-        />
-        <StatCard
-          icon={<FiXCircle className="icon" />}
-          label={t('nodesInactive')}
-          value={nodeStats.inactive}
-          className="card-red"
-          color="var(--danger-color)"
-        />
-      </div>
+      <section className="section-block" aria-labelledby="fleet-heading">
+        <div className="section-heading">
+          <h2 className="section-title" id="fleet-heading">{t('fleetAtAGlance')}</h2>
+        </div>
+        <div className="work-pair">
+          <div className="work-tile">
+            <div className="work-tile-head">
+              <span className="work-tile-title"><ServerIcon size={16} /> {t('nodes')}</span>
+              <span className="work-tile-total">{nodeStats.total}<small>{t('total')}</small></span>
+            </div>
+            <div className="work-legend">
+              <span><i className="work-dot is-success" />{t('nodesActive')} <strong>{nodeStats.active}</strong></span>
+              <span><i className="work-dot is-danger" />{t('nodesInactive')} <strong>{nodeStats.inactive}</strong></span>
+            </div>
+          </div>
 
-      <h3 className="section-title">{t('users')}</h3>
-      <div className="stats-grid">
-        <StatCard
-          icon={<FiUsers className="icon" />}
-          label={t('totalUsers')}
-          value={userStats.total}
-          className="card-orange"
-          color="var(--accent-color)"
-        />
-        <StatCard
-          icon={<FiCheckCircle className="icon" />}
-          label={t('activeUsers')}
-          value={userStats.active}
-          className="card-green"
-          color="var(--success-color)"
-        />
-        <StatCard
-          icon={<FiXCircle className="icon" />}
-          label={t('inactiveUsers')}
-          value={userStats.inactive}
-          className="card-red"
-          color="var(--danger-color)"
-        />
-      </div>
+          <div className="work-tile">
+            <div className="work-tile-head">
+              <span className="work-tile-title"><UsersIcon size={16} /> {t('users')}</span>
+              <span className="work-tile-total">{userStats.total}<small>{t('total')}</small></span>
+            </div>
+            <div className="work-legend">
+              <span><i className="work-dot is-success" />{t('activeUsers')} <strong>{userStats.active}</strong></span>
+              <span><i className="work-dot is-danger" />{t('inactiveUsers')} <strong>{userStats.inactive}</strong></span>
+            </div>
+          </div>
+
+          {canManageBackups ? (
+            <button type="button" className="work-tile backup-tile" onClick={() => setShowBackupModal(true)}>
+              <div className="work-tile-head">
+                <span className="work-tile-title">
+                  <span className="backup-tile-icon"><DatabaseIcon size={16} /></span>
+                  {t('backupRestore')}
+                </span>
+              </div>
+              <span className="backup-tile-cta">
+                {t('manageBackups')} <ArrowRightIcon size={15} />
+              </span>
+            </button>
+          ) : (
+            <div className="work-tile">
+              <div className="work-tile-head">
+                <span className="work-tile-title"><DashboardIcon size={16} /> {t('quickAccess')}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       {canManageBackups && (
         <BackupRestoreModal isOpen={showBackupModal} onClose={() => setShowBackupModal(false)} />

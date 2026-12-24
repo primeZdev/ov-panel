@@ -1,13 +1,24 @@
 import { Outlet } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
-import MobileNav from '../components/MobileNav'; 
+import MobileNav from '../components/MobileNav';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
-import { FiLogOut, FiRefreshCw, FiGithub, FiSend, FiGlobe, FiAlertCircle, FiExternalLink, FiBook } from 'react-icons/fi';
 import apiClient from '../services/api';
 import ReactMarkdown from 'react-markdown';
-import logoSrc from '../assets/Logo-Landscape-Dark.webp'; 
+import { Brand } from '../components/ui/Brand';
+import {
+  LogoutIcon,
+  RefreshIcon,
+  GithubIcon,
+  TelegramIcon,
+  LanguageIcon,
+  ExternalIcon,
+  DocsIcon,
+  AlertIcon,
+  CloseIcon,
+  ChevronRightIcon,
+} from '../components/ui/Icons';
 
 const DashboardLayout = () => {
   const { logout } = useAuth();
@@ -22,7 +33,6 @@ const DashboardLayout = () => {
   const changeLanguage = () => {
     const newLang = i18n.language === 'en' ? 'fa' : 'en';
     i18n.changeLanguage(newLang);
-    document.documentElement.dir = newLang === 'fa' ? 'rtl' : 'ltr';
   };
 
   const checkForUpdate = async () => {
@@ -50,38 +60,46 @@ const DashboardLayout = () => {
     setShowUpdateModal(false);
   };
 
+  const isFa = i18n.language === 'fa';
+
   return (
-    <div id="main-container">
+    <div className="app-shell">
       <Sidebar />
       <div className="content-wrapper">
         <header className="main-header">
-          {/* Logo container, visible only on mobile */}
           <div className="header-logo-container">
-            <img src={logoSrc} alt="Panel Logo" className="header-logo" />
+            <Brand compact />
           </div>
           <div className="header-actions">
-            <a href="https://t.me/primezdev" target="_blank" rel="noopener noreferrer" className="action-btn">
-              <FiSend size={18} />
+            <a href="https://t.me/primezdev" target="_blank" rel="noopener noreferrer" className="action-btn header-link" title="Telegram">
+              <TelegramIcon size={18} />
             </a>
-            <a href="https://github.com/primeZdev/ov-panel" target="_blank" rel="noopener noreferrer" className="action-btn">
-              <FiGithub size={18} />
+            <a href="https://github.com/primeZdev/ov-panel" target="_blank" rel="noopener noreferrer" className="action-btn header-link" title="GitHub">
+              <GithubIcon size={18} />
             </a>
-            <a href="https://primezdev.github.io/ov-doc/" target="_blank" rel="noopener noreferrer" className="action-btn">
-              <FiBook size={18} />
+            <a href="https://primezdev.github.io/ov-doc/" target="_blank" rel="noopener noreferrer" className="action-btn header-link" title={t('documentation')}>
+              <DocsIcon size={18} />
             </a>
-            <button onClick={changeLanguage} className="action-btn">
-              <FiGlobe size={18} />
+            <span className="header-divider header-link" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={changeLanguage}
+              className={`action-btn header-link ${isFa ? 'is-active' : ''}`}
+              title={t('changeLanguage')}
+              aria-label={t('changeLanguage')}
+            >
+              <LanguageIcon size={18} />
             </button>
-            <button onClick={handleRefresh} className="action-btn">
-              <FiRefreshCw size={18} />
+            <button type="button" onClick={handleRefresh} className="action-btn" title={t('refresh')} aria-label={t('refresh')}>
+              <RefreshIcon size={18} />
             </button>
-            <button onClick={logout} className="btn btn-danger" style={{width: 'auto', display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px'}}>
-              <FiLogOut />
+            <button type="button" onClick={logout} className="logout-btn">
+              <LogoutIcon size={17} />
               <span className="logout-text">{t('logout')}</span>
             </button>
           </div>
         </header>
-        <main>
+        <main className="main-content">
           <Outlet />
         </main>
       </div>
@@ -89,29 +107,37 @@ const DashboardLayout = () => {
 
       {showUpdateModal && updateInfo && (
         <div className="update-modal-overlay" onClick={handleDismissUpdate}>
-          <div className="update-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="update-modal" role="dialog" aria-modal="true" aria-label={t('updateAvailable')} onClick={(e) => e.stopPropagation()}>
             <div className="update-modal-header">
-              <FiAlertCircle size={24} className="update-icon" />
+              <AlertIcon size={20} className="update-icon" />
               <h3>{t('updateAvailable') || 'Update Available'}</h3>
+              <button type="button" className="modal-close" onClick={handleDismissUpdate} aria-label={t('dismiss')}>
+                <CloseIcon size={18} />
+              </button>
             </div>
             <div className="update-modal-body">
-              <p>{t('currentVersion') || 'Current version'}: <strong>{updateInfo.current_version}</strong></p>
-              <p>{t('latestVersion') || 'Latest version'}: <strong>{updateInfo.latest_version}</strong></p>
+              <div className="update-version-row">
+                <span>{t('currentVersion')}</span>
+                <span className="version-chip">{updateInfo.current_version}</span>
+                <span className="version-arrow" aria-hidden="true"><ChevronRightIcon size={14} /></span>
+                <span>{t('latestVersion')}</span>
+                <span className="version-chip is-latest">{updateInfo.latest_version}</span>
+              </div>
               {updateInfo.release_notes && (
                 <div className="release-notes">
-                  <h4>{t('releaseNotes') || 'Release Notes'}:</h4>
-                  <ReactMarkdown className="release-notes-content">
-                    {updateInfo.release_notes}
-                  </ReactMarkdown>
+                  <h4>{t('releaseNotes') || 'Release Notes'}</h4>
+                  <div className="release-notes-content">
+                    <ReactMarkdown>{updateInfo.release_notes}</ReactMarkdown>
+                  </div>
                 </div>
               )}
             </div>
             <div className="update-modal-footer">
-              <button className="btn btn-secondary" onClick={handleDismissUpdate}>
+              <button type="button" className="btn btn-secondary" onClick={handleDismissUpdate}>
                 {t('dismiss') || 'Dismiss'}
               </button>
-              <button className="btn btn-primary" onClick={handleUpdateClick}>
-                <FiExternalLink size={16} /> {t('viewRelease') || 'View Release'}
+              <button type="button" className="btn btn-primary" onClick={handleUpdateClick}>
+                <ExternalIcon size={15} /> {t('viewRelease') || 'View Release'}
               </button>
             </div>
           </div>

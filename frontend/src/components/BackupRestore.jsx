@@ -1,7 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
-import { FiDownload, FiUpload, FiTrash2, FiRefreshCw, FiCheck, FiX, FiDatabase, FiFile } from 'react-icons/fi';
 import apiClient from '../services/api';
 import { useTranslation } from 'react-i18next';
+import {
+  AlertIcon,
+  CheckCircleIcon,
+  CloseIcon,
+  DatabaseIcon,
+  DeleteIcon,
+  DownloadIcon,
+  FileIcon,
+  RefreshIcon,
+  UploadIcon,
+} from './ui/Icons';
+import { useToast } from './ui/feedback-context';
+import { useConfirm } from './ui/feedback-context';
 
 const formatFileSize = (bytes) => {
   if (!bytes) return '0 Bytes';
@@ -23,12 +35,13 @@ const formatDate = (timestamp) => {
 
 const BackupRestoreModal = ({ isOpen, onClose }) => {
   const { t } = useTranslation();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [backups, setBackups] = useState([]);
   const [isCreating, setIsCreating] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [selectedBackup, setSelectedBackup] = useState(null);
 
   const fetchBackups = useCallback(async () => {
@@ -48,11 +61,10 @@ const BackupRestoreModal = ({ isOpen, onClose }) => {
   const handleCreateBackup = async () => {
     setIsCreating(true);
     setError('');
-    setSuccess('');
     try {
       const response = await apiClient.get('/server/backup');
       if (response.data.success) {
-        setSuccess(t('backupCreatedSuccess'));
+        toast.success(t('backupCreatedSuccess'));
         fetchBackups();
       } else {
         setError(response.data.msg || t('backupFailed'));
@@ -83,11 +95,18 @@ const BackupRestoreModal = ({ isOpen, onClose }) => {
   };
 
   const handleDeleteBackup = async (filename) => {
-    if (!window.confirm(t('deleteBackupConfirm'))) return;
+    const ok = await confirm({
+      title: t('deleteBackupTitle', 'Delete backup'),
+      message: t('deleteBackupConfirm'),
+      confirmLabel: t('delete'),
+      cancelLabel: t('cancel'),
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       const response = await apiClient.delete(`/server/backup/${filename}`);
       if (response.data.success) {
-        setSuccess(t('backupDeletedSuccess'));
+        toast.success(t('backupDeletedSuccess'));
         fetchBackups();
       } else {
         setError(response.data.msg || t('deleteFailed'));
@@ -102,7 +121,6 @@ const BackupRestoreModal = ({ isOpen, onClose }) => {
     if (file) {
       setSelectedBackup(file);
       setError('');
-      setSuccess('');
     }
   };
 
@@ -114,11 +132,17 @@ const BackupRestoreModal = ({ isOpen, onClose }) => {
 
   const handleRestoreBackup = async () => {
     if (!selectedBackup) return;
-    if (!window.confirm(t('restoreWarning'))) return;
+    const ok = await confirm({
+      title: t('restoreBackup'),
+      message: t('restoreWarning'),
+      confirmLabel: t('confirmRestore'),
+      cancelLabel: t('cancel'),
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     setIsRestoring(true);
     setError('');
-    setSuccess('');
     try {
       const formData = new FormData();
       formData.append('file', selectedBackup);
@@ -126,7 +150,7 @@ const BackupRestoreModal = ({ isOpen, onClose }) => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       if (response.data.success) {
-        setSuccess(t('restoreSuccess'));
+        toast.success(t('restoreSuccess'));
         clearSelectedBackup();
         fetchBackups();
       } else {
@@ -143,117 +167,177 @@ const BackupRestoreModal = ({ isOpen, onClose }) => {
     if (isOpen) {
       fetchBackups();
       setError('');
-      setSuccess('');
     }
   }, [isOpen, fetchBackups]);
 
   const handleClose = () => {
     clearSelectedBackup();
     setError('');
-    setSuccess('');
     onClose();
   };
 
+  if (!isOpen) return null;
+
   return (
-    isOpen && (
-      <div className="modal-overlay backup-modal-overlay" onClick={handleClose}>
-        <div className="modal backup-restore-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-          <div className="modal-header backup-modal-header">
-            <div className="backup-modal-title">
-              <div className="backup-modal-icon"><FiDatabase size={22} /></div>
-              <div>
-                <h3>{t('backupRestore')}</h3>
-                <p>{t('databaseBackups')}</p>
-              </div>
-            </div>
-            <button className="modal-close" onClick={handleClose} aria-label={t('cancel')}>
-              <FiX size={20} />
+    <div className="modal-overlay backup-modal-overlay" onClick={(e) => e.target === e.currentTarget && handleClose()}>
+      <div
+        className="modal backup-restore-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="backup-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header backup-modal-header">
+          <div className="modal-heading">
+            <span className="modal-heading-icon" aria-hidden="true">
+              <DatabaseIcon size={18} />
+            </span>
+            <span className="modal-heading-text">
+              <h3 id="backup-modal-title">{t('backupRestore')}</h3>
+              <span className="modal-heading-sub">{t('databaseBackups')}</span>
+            </span>
+          </div>
+          <button type="button" className="modal-close" onClick={handleClose} aria-label={t('cancel')}>
+            <CloseIcon size={18} />
+          </button>
+        </div>
+
+        <div className="backup-restore-content">
+          <div className="backup-toolbar">
+            <button
+              type="button"
+              className="btn btn-primary backup-primary-action"
+              onClick={handleCreateBackup}
+              disabled={isCreating}
+            >
+              {isCreating ? <RefreshIcon className="spin" size={16} /> : <DatabaseIcon size={16} />}
+              <span>{isCreating ? t('creatingBackup') : t('createBackup')}</span>
             </button>
+
+            <label className="btn btn-secondary backup-upload-action">
+              <UploadIcon size={16} />
+              <span>{t('restoreBackup')}</span>
+              <input
+                id="restore-file-input"
+                type="file"
+                accept=".db"
+                onChange={handleFileSelect}
+                aria-label={t('restoreBackup')}
+              />
+            </label>
           </div>
 
-          <div className="backup-restore-content">
-            <div className="backup-toolbar">
-              <button className="btn backup-primary-action" onClick={handleCreateBackup} disabled={isCreating}>
-                {isCreating ? <FiRefreshCw className="spin" size={17} /> : <FiDatabase size={17} />}
-                <span>{isCreating ? t('creatingBackup') : t('createBackup')}</span>
-              </button>
+          {selectedBackup && (
+            <div className="selected-backup">
+              <div className="selected-backup-info">
+                <div className="selected-file-icon" aria-hidden="true">
+                  <FileIcon size={18} />
+                </div>
+                <div className="selected-backup-meta">
+                  <strong>{selectedBackup.name}</strong>
+                  <span>{formatFileSize(selectedBackup.size)}</span>
+                </div>
+              </div>
+              <div className="selected-backup-actions">
+                <button
+                  type="button"
+                  className="modal-close"
+                  onClick={clearSelectedBackup}
+                  title={t('cancel')}
+                  aria-label={t('cancel')}
+                >
+                  <CloseIcon size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary backup-confirm-restore"
+                  onClick={handleRestoreBackup}
+                  disabled={isRestoring}
+                >
+                  {isRestoring ? <RefreshIcon className="spin" size={15} /> : <CheckCircleIcon size={15} />}
+                  <span>{t('confirmRestore')}</span>
+                </button>
+              </div>
+            </div>
+          )}
 
-              <label className="btn btn-secondary backup-upload-action">
-                <FiUpload size={17} />
-                <span>{t('restoreBackup')}</span>
-                <input id="restore-file-input" type="file" accept=".db" onChange={handleFileSelect} />
-              </label>
+          {error && (
+            <div className="notice danger" role="alert">
+              <AlertIcon size={16} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <section className="backups-list">
+            <div className="backups-list-header">
+              <h4>{t('availableBackups')}</h4>
+              <span className="backup-count">{t('backupCount', { count: backups.length })}</span>
             </div>
 
-            {selectedBackup && (
-              <div className="selected-backup">
-                <div className="selected-backup-info">
-                  <div className="selected-file-icon"><FiFile size={18} /></div>
-                  <div>
-                    <strong>{selectedBackup.name}</strong>
-                    <span>{formatFileSize(selectedBackup.size)}</span>
-                  </div>
-                </div>
-                <div className="selected-backup-actions">
-                  <button className="icon-btn selected-file-remove" onClick={clearSelectedBackup} title={t('cancel')}>
-                    <FiX size={16} />
-                  </button>
-                  <button className="btn backup-confirm-restore" onClick={handleRestoreBackup} disabled={isRestoring}>
-                    {isRestoring ? <FiRefreshCw className="spin" size={16} /> : <FiCheck size={16} />}
-                    <span>{t('confirmRestore')}</span>
-                  </button>
-                </div>
+            {isLoading ? (
+              <div className="backups-empty">
+                <span className="spinner" aria-hidden="true" />
+                <p>{t('loading')}</p>
               </div>
-            )}
-
-            {error && <div className="backup-error">{error}</div>}
-            {success && <div className="backup-success">{success}</div>}
-
-            <section className="backups-list">
-              <div className="backups-list-header">
-                <h4>{t('availableBackups')}</h4>
-                <span className="backup-count">{backups.length} {t('backups')}</span>
-              </div>
-
-              {isLoading ? (
-                <div className="backups-empty"><FiRefreshCw className="spin" size={24} /><p>{t('loading')}</p></div>
-              ) : backups.length === 0 ? (
-                <div className="backups-empty">
-                  <div className="backup-empty-icon"><FiDatabase size={28} /></div>
-                  <p>{t('noBackupsFound')}</p>
-                  <button className="btn backup-empty-create" onClick={handleCreateBackup} disabled={isCreating}>
-                    {isCreating ? <FiRefreshCw className="spin" size={15} /> : <FiDatabase size={15} />}
-                    {t('createFirstBackup')}
-                  </button>
+            ) : backups.length === 0 ? (
+              <div className="backups-empty">
+                <div className="backup-empty-icon" aria-hidden="true">
+                  <DatabaseIcon size={26} />
                 </div>
-              ) : (
-                <div className="backups-grid">
-                  {backups.map((backup) => (
-                    <div key={backup.filename} className="backup-card">
-                      <div className="backup-card-info">
-                        <div className="backup-card-icon"><FiDatabase size={18} /></div>
-                        <div className="backup-card-details">
-                          <span className="backup-card-name" title={backup.filename}>{backup.filename}</span>
-                          <span className="backup-card-meta">{formatFileSize(backup.size)} · {formatDate(backup.created_at)}</span>
-                        </div>
+                <p>{t('noBackupsFound')}</p>
+                <button
+                  type="button"
+                  className="btn btn-secondary backup-empty-create"
+                  onClick={handleCreateBackup}
+                  disabled={isCreating}
+                >
+                  {isCreating ? <RefreshIcon className="spin" size={15} /> : <DatabaseIcon size={15} />}
+                  {t('createFirstBackup')}
+                </button>
+              </div>
+            ) : (
+              <div className="backups-grid">
+                {backups.map((backup) => (
+                  <div key={backup.filename} className="backup-card">
+                    <div className="backup-card-info">
+                      <div className="backup-card-icon" aria-hidden="true">
+                        <DatabaseIcon size={18} />
                       </div>
-                      <div className="backup-card-actions">
-                        <button className="icon-btn" onClick={() => handleDownloadBackup(backup.filename)} title={t('download')} aria-label={t('download')}>
-                          <FiDownload size={15} />
-                        </button>
-                        <button className="icon-btn danger" onClick={() => handleDeleteBackup(backup.filename)} title={t('delete')} aria-label={t('delete')}>
-                          <FiTrash2 size={15} />
-                        </button>
+                      <div className="backup-card-details">
+                        <span className="backup-card-name" title={backup.filename}>{backup.filename}</span>
+                        <span className="backup-card-meta">
+                          {formatFileSize(backup.size)} · {formatDate(backup.created_at)}
+                        </span>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
+                    <div className="backup-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-icon"
+                        onClick={() => handleDownloadBackup(backup.filename)}
+                        title={t('download')}
+                        aria-label={`${t('download')} ${backup.filename}`}
+                      >
+                        <DownloadIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger soft btn-icon"
+                        onClick={() => handleDeleteBackup(backup.filename)}
+                        title={t('delete')}
+                        aria-label={`${t('delete')} ${backup.filename}`}
+                      >
+                        <DeleteIcon size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
-    )
+    </div>
   );
 };
 

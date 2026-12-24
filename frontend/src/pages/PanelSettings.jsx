@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FiAlertTriangle, FiCheckCircle, FiRefreshCw, FiSave } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 import apiClient from '../services/api';
+import { AlertIcon, CheckCircleIcon, RefreshIcon, SaveIcon } from '../components/ui/Icons';
+import { useConfirm } from '../components/ui/feedback-context';
 import './PanelSettings.css';
 
 const secretFields = ['ADMIN_PASSWORD'];
@@ -35,6 +36,7 @@ const fieldGroups = [
 
 const PanelSettings = () => {
     const { t } = useTranslation();
+    const confirm = useConfirm();
     const [values, setValues] = useState(null);
     const originalValues = useRef(null);
     const [activeGroupIndex, setActiveGroupIndex] = useState(0);
@@ -77,7 +79,13 @@ const PanelSettings = () => {
 
     const handleSave = async (event) => {
         event.preventDefault();
-        if (!window.confirm(t('envRestartConfirm'))) return;
+        const ok = await confirm({
+            title: t('panelSettings'),
+            message: t('envRestartConfirm'),
+            confirmLabel: t('envSaveAndRestart'),
+            cancelLabel: t('cancelButton'),
+        });
+        if (!ok) return;
 
         const payload = {};
         Object.entries(values).forEach(([key, value]) => {
@@ -121,30 +129,42 @@ const PanelSettings = () => {
     };
 
     if (isLoading) {
-        return <div className="view panel-settings-view"><p>{t('loading')}</p></div>;
+        return (
+            <div className="view panel-settings-view">
+                <div className="loading-block">
+                    <span className="spinner" aria-hidden="true" />
+                    <span>{t('loading')}</span>
+                </div>
+            </div>
+        );
     }
 
     return (
         <div className="view panel-settings-view">
             <div className="view-header">
-                <div>
-                    <h2>{t('panelSettings')}</h2>
-                    <p className="panel-settings-subtitle">{t('panelSettingsDescription')}</p>
+                <div className="view-heading">
+                    <h1 className="view-title">{t('panelSettings')}</h1>
+                    <p className="view-subtitle">{t('panelSettingsDescription')}</p>
                 </div>
             </div>
 
-            <div className="env-notice">
-                <FiAlertTriangle aria-hidden="true" />
+            <div className="env-notice" role="note">
+                <AlertIcon size={18} aria-hidden="true" />
                 <p>{t('envRestartNotice')}</p>
             </div>
 
             {saveMessage && (
                 <div className="env-feedback env-feedback-success" role="status">
-                    <FiCheckCircle aria-hidden="true" />
+                    <CheckCircleIcon size={18} aria-hidden="true" />
                     <span>{saveMessage}</span>
                 </div>
             )}
-            {saveError && <div className="env-feedback env-feedback-error" role="alert">{saveError}</div>}
+            {saveError && (
+                <div className="env-feedback env-feedback-error" role="alert">
+                    <AlertIcon size={18} aria-hidden="true" />
+                    <span>{saveError}</span>
+                </div>
+            )}
 
             {values && (
                 <form onSubmit={handleSave}>
@@ -213,8 +233,8 @@ const PanelSettings = () => {
                         </div>
                     </section>
                     <div className="env-settings-actions">
-                        <button type="submit" className="btn" disabled={isSaving || !values}>
-                            {isSaving ? <FiRefreshCw className="env-spin" /> : <FiSave />}
+                        <button type="submit" className="btn btn-primary" disabled={isSaving || !values}>
+                            {isSaving ? <RefreshIcon size={16} className="env-spin" aria-hidden="true" /> : <SaveIcon size={16} aria-hidden="true" />}
                             {isSaving ? t('envSaving') : t('envSaveAndRestart')}
                         </button>
                     </div>
