@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
@@ -10,24 +11,15 @@ from backend.db.engine import get_db
 from backend.config import config
 from backend.db import crud
 
-
 ALGORITHM = "HS256"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 router = APIRouter(tags=["Login"])
 
 
-def authenticate_user(db: Session, username: str, password: str):
-    main_admin_username = config.ADMIN_USERNAME
-    main_admin_password = config.ADMIN_PASSWORD
-    if username == main_admin_username and password == main_admin_password:
+def authenticate_main_admin(username: str, password: str):
+    if username == config.ADMIN_USERNAME and password == config.ADMIN_PASSWORD:
         return {"username": username, "type": "main_admin"}
-
-    admin = crud.it_is_admin(db, username=username)
-    if admin:
-        if verify_password(password, admin.password):
-            return {"username": admin.username, "type": "admin"}
-
     return None
 
 
@@ -43,7 +35,13 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
 async def login(
     form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
 ):
-    admin = authenticate_user(db, form_data.username, form_data.password)
+    admin = authenticate_main_admin(form_data.username, form_data.password)
+    if admin is None:
+        stored_admin = crud.it_is_admin(db, username=form_data.username)
+        if stored_admin and await run_in_threadpool(
+            verify_password, form_data.password, stored_admin.password
+        ):
+            admin = {"username": stored_admin.username, "type": "admin"}
     if not admin:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

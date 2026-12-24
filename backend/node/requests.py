@@ -34,7 +34,7 @@ class NodeRequests:
                 "set_new_setting": self.set_new_setting,
             }
             response = requests.get(
-                api, headers=self.headers, json=data, timeout=5
+                api, headers=self.headers, json=data, timeout=(3, 5)
             ).json()
             if response.get("success"):
                 return True
@@ -55,7 +55,7 @@ class NodeRequests:
                 "set_new_setting": self.set_new_setting,
             }
             response = requests.get(
-                api, headers=self.headers, json=data, timeout=10
+                api, headers=self.headers, json=data, timeout=(3, 10)
             ).json()
             if response.get("success"):
                 return response.get("data")
@@ -73,7 +73,7 @@ class NodeRequests:
         data = {"name": name}
         try:
             response = requests.post(
-                api, headers=self.headers, json=data, timeout=25
+                api, headers=self.headers, json=data, timeout=(3, 25)
             ).json()
             if response.get("success"):
                 return True
@@ -91,7 +91,7 @@ class NodeRequests:
         try:
             data = {"name": name, "status": "activate" if status else "deactivate"}
             response = requests.put(
-                api, headers=self.headers, json=data, timeout=10
+                api, headers=self.headers, json=data, timeout=(3, 10)
             ).json()
 
             if response.get("success"):
@@ -108,7 +108,7 @@ class NodeRequests:
     def download_ovpn_client(self, name: str) -> Response:
         api = f"http://{self.address}/sync/download/ovpn/{name}"
         try:
-            response = requests.get(api, headers=self.headers, timeout=25)
+            response = requests.get(api, headers=self.headers, timeout=(3, 25))
             if response.status_code == 200:
                 return Response(
                     content=response.content,
@@ -125,7 +125,7 @@ class NodeRequests:
         api = f"http://{self.address}/sync/user/{name}"
         try:
             response = requests.delete(
-                api, headers=self.headers, timeout=25
+                api, headers=self.headers, timeout=(3, 25)
             ).json()
             if response.get("success"):
                 return True
@@ -138,12 +138,14 @@ class NodeRequests:
             logger.error(f"Error deleting user on node {self.address}: {e}")
             return False
 
-    def get_users_usage(self) ->dict | bool:
+    def get_users_usage(self) -> dict | bool:
         api = f"http://{self.address}/sync/usage"
         try:
-            response = requests.get(api, headers=self.headers, timeout=25).json()
+            response = requests.get(api, headers=self.headers, timeout=(3, 25)).json()
             if response.get("success"):
-                logger.info(f"get users usage on node {self.address}: {response.get('msg')}")
+                logger.info(
+                    f"get users usage on node {self.address}: {response.get('msg')}"
+                )
                 return response.get("data")
             else:
                 logger.error(
@@ -154,13 +156,17 @@ class NodeRequests:
             logger.error(f"Error when getting users usage on node {self.address}: {e}")
             return False
 
-    def get_logs(self, lines: int = 100, follow: bool = False, level: str = "") -> dict | bool:
+    def get_logs(
+        self, lines: int = 100, follow: bool = False, level: str = ""
+    ) -> dict | bool:
         api = f"http://{self.address}/sync/logs"
         try:
             params = {"lines": lines, "follow": str(follow).lower()}
             if level:
                 params["level"] = level
-            response = requests.get(api, headers=self.headers, params=params, timeout=30).json()
+            response = requests.get(
+                api, headers=self.headers, params=params, timeout=(3, 10)
+            ).json()
             if response.get("success"):
                 return response.get("data")
             else:

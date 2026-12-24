@@ -1,3 +1,6 @@
+import asyncio
+
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -25,7 +28,7 @@ async def add_node_handler(request: NodeCreate, db: Session) -> bool:
         request.ovpn_port,
         request.set_new_setting,
     )
-    if new_node.check_node():
+    if await run_in_threadpool(new_node.check_node):
         crud.create_node(db, request)
         logger.info(f"Node added successfully: {request.address}:{request.port}")
         return True
@@ -46,7 +49,8 @@ async def update_node_handler(node_id: int, request: NodeCreate, db: Session) ->
         protocol=request.protocol,
         ovpn_port=request.ovpn_port,
         set_new_setting=request.set_new_setting,
-    ).check_node()
+    )
+    synchronized = await run_in_threadpool(synchronized.check_node)
 
     if synchronized:
         logger.info(f"Node updated successfully: {request.address}:{request.port}")
@@ -100,9 +104,10 @@ async def get_node_status_handler(node_id: int, db: Session):
                 "node_info": {},
             }
 
-        node_status = NodeRequests(
+        node_requests = NodeRequests(
             address=node.address, port=node.port, api_key=node.key
-        ).get_node_info()
+        )
+        node_status = await run_in_threadpool(node_requests.get_node_info)
         if not node_status:
             return {
                 "address": node.address,
@@ -122,19 +127,26 @@ async def get_node_status_handler(node_id: int, db: Session):
 async def create_user_on_all_nodes(name: str, db: Session):
     """Create a user on every node, including disabled nodes."""
     nodes = crud.get_all_nodes(db)
-    for node in nodes:
+
+    async def create_on_node(node):
         node_requests = NodeRequests(
             address=node.address, port=node.port, api_key=node.key
         )
-        if node_requests.check_node():
-            node_requests.create_user(f"{name}-{node.name}")
-            logger.info(
-                f"User '{name}-{node.name}' created on node {node.address}:{node.port}"
-            )
-        else:
-            logger.warning(
-                f"Failed to create user '{name}-{node.name}' on node {node.address}:{node.port}"
-            )
+        async with semaphore:
+            if await run_in_threadpool(node_requests.check_node):
+                await run_in_threadpool(
+                    node_requests.create_user, f"{name}-{node.name}"
+                )
+                logger.info(
+                    f"User '{name}-{node.name}' created on node {node.address}:{node.port}"
+                )
+            else:
+                logger.warning(
+                    f"Failed to create user '{name}-{node.name}' on node {node.address}:{node.port}"
+                )
+
+    semaphore = asyncio.Semaphore(10)
+    await asyncio.gather(*(create_on_node(node) for node in nodes))
 
 
 async def change_user_status_on_all_nodes(
@@ -143,19 +155,25 @@ async def change_user_status_on_all_nodes(
     nodes = crud.get_all_nodes(db)
     crud.change_user_status(db, uuid, status)
 
-    for node in nodes:
+    async def change_on_node(node):
         node_request = NodeRequests(
             address=node.address, port=node.port, api_key=node.key
         )
-        if node_request.check_node():
-            node_request.change_user_status(f"{name}-{node.name}", status)
-            logger.info(
-                f"User '{name}-{node.name}' changed status on node {node.address}:{node.port}"
-            )
-        else:
-            logger.warning(
-                f"Failed to change user status '{name}-{node.name}' on node {node.address}:{node.port}"
-            )
+        async with semaphore:
+            if await run_in_threadpool(node_request.check_node):
+                await run_in_threadpool(
+                    node_request.change_user_status, f"{name}-{node.name}", status
+                )
+                logger.info(
+                    f"User '{name}-{node.name}' changed status on node {node.address}:{node.port}"
+                )
+            else:
+                logger.warning(
+                    f"Failed to change user status '{name}-{node.name}' on node {node.address}:{node.port}"
+                )
+
+    semaphore = asyncio.Semaphore(10)
+    await asyncio.gather(*(change_on_node(node) for node in nodes))
 
 
 async def download_ovpn_client_from_node(
@@ -167,9 +185,10 @@ async def download_ovpn_client_from_node(
     if not node or not node.status or not user:
         return None
 
-    result = NodeRequests(
-        address=node.address, port=node.port, api_key=node.key
-    ).download_ovpn_client(f"{user.name}-{node.name}")
+    node_requests = NodeRequests(address=node.address, port=node.port, api_key=node.key)
+    result = await run_in_threadpool(
+        node_requests.download_ovpn_client, f"{user.name}-{node.name}"
+    )
     if result:
         logger.info(
             f"OVPN client downloaded for user '{user.name}-{node.name}' on node {node.address}:{node.port}"
@@ -181,26 +200,33 @@ async def download_ovpn_client_from_node(
 async def delete_user_on_all_nodes(name: str, db: Session) -> bool:
     """Delete a user from every node, including disabled nodes."""
     nodes = crud.get_all_nodes(db)
-    for node in nodes:
+
+    async def delete_from_node(node):
         node_requests = NodeRequests(
             address=node.address, port=node.port, api_key=node.key
         )
-        if node_requests.check_node():
-            node_requests.delete_user(f"{name}-{node.name}")
-            logger.info(
-                f"User '{name}-{node.name}' deleted on node {node.address}:{node.port}"
-            )
-        else:
-            logger.warning(
-                f"Failed to delete user '{name}-{node.name}' on node {node.address}:{node.port}"
-            )
+        async with semaphore:
+            if await run_in_threadpool(node_requests.check_node):
+                await run_in_threadpool(
+                    node_requests.delete_user, f"{name}-{node.name}"
+                )
+                logger.info(
+                    f"User '{name}-{node.name}' deleted on node {node.address}:{node.port}"
+                )
+            else:
+                logger.warning(
+                    f"Failed to delete user '{name}-{node.name}' on node {node.address}:{node.port}"
+                )
+
+    semaphore = asyncio.Semaphore(10)
+    await asyncio.gather(*(delete_from_node(node) for node in nodes))
     return bool(nodes)
 
 
 async def get_users_used_traffic(node: Node, db: Session) -> dict:
     """Get user usage from a node regardless of enabled state."""
     node_requests = NodeRequests(address=node.address, port=node.port, api_key=node.key)
-    response = node_requests.get_users_usage()
+    response = await run_in_threadpool(node_requests.get_users_usage)
 
     if not response:
         return {}
@@ -216,7 +242,9 @@ async def get_node_logs_handler(
         node_requests = NodeRequests(
             address=node.address, port=node.port, api_key=node.key
         )
-        logs = node_requests.get_logs(lines=lines, follow=follow, level=level)
+        logs = await run_in_threadpool(
+            node_requests.get_logs, lines=lines, follow=follow, level=level
+        )
         if logs is not False:
             return logs
     return {"lines": [], "total_lines": 0}

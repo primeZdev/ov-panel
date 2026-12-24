@@ -1,12 +1,12 @@
 import psutil
 import time
-from fastapi import HTTPException
+from fastapi.concurrency import run_in_threadpool
 
 from backend.logger import logger
 from backend.schema.output import ServerInfo, ResponseModel
 
 
-async def get_server_info() -> ServerInfo:
+def _collect_server_info() -> ServerInfo:
     try:
         return ServerInfo(
             cpu=psutil.cpu_percent(interval=0.5),
@@ -25,3 +25,7 @@ async def get_server_info() -> ServerInfo:
             msg="error when get server info, please check the logs",
             data=None,
         )
+
+
+async def get_server_info() -> ServerInfo:
+    return await run_in_threadpool(_collect_server_info)

@@ -8,10 +8,12 @@ from fastapi import (
     HTTPException,
 )
 from fastapi.responses import FileResponse
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 import httpx
 import shutil
 import subprocess
+import sqlite3
 import logging
 import sys
 import re
@@ -175,7 +177,8 @@ async def update_environment_settings(
 
         if url_path_changed:
             frontend_dir = PROJECT_ROOT / "frontend"
-            subprocess.run(
+            await run_in_threadpool(
+                subprocess.run,
                 ["npm", "run", "build"],
                 cwd=frontend_dir,
                 check=True,
@@ -291,6 +294,46 @@ def ensure_backup_dir():
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _create_backup_file() -> dict:
+    ensure_backup_dir()
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup_filename = f"ov-panel_backup_{timestamp}.db"
+    backup_path = BACKUP_DIR / backup_filename
+    shutil.copy2(DB_PATH, backup_path)
+    return {
+        "filename": backup_filename,
+        "path": str(backup_path),
+        "size": backup_path.stat().st_size,
+        "created_at": timestamp,
+    }
+
+
+def _restore_backup_file(uploaded_file) -> None:
+    ensure_backup_dir()
+    temp_path = (
+        BACKUP_DIR / f"temp_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+    )
+    try:
+        with open(temp_path, "wb") as buffer:
+            shutil.copyfileobj(uploaded_file, buffer)
+
+        connection = sqlite3.connect(temp_path)
+        try:
+            connection.execute("SELECT name FROM sqlite_master WHERE type='table';")
+        finally:
+            connection.close()
+
+        if DB_PATH.exists():
+            current_backup = BACKUP_DIR / (
+                f"ov-panel_pre_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+            )
+            shutil.copy2(DB_PATH, current_backup)
+
+        shutil.copy2(temp_path, DB_PATH)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
 @router.get(
     "/backup",
     response_model=ResponseModel,
@@ -302,24 +345,12 @@ async def create_backup(user: dict = Depends(get_current_user)):
     if not DB_PATH.exists():
         return ResponseModel(success=False, msg="Database file not found", data=None)
 
-    ensure_backup_dir()
-
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_filename = f"ov-panel_backup_{timestamp}.db"
-    backup_path = BACKUP_DIR / backup_filename
-
     try:
-        shutil.copy2(DB_PATH, backup_path)
-        file_size = backup_path.stat().st_size
+        backup_data = await run_in_threadpool(_create_backup_file)
         return ResponseModel(
             success=True,
             msg="Backup created successfully",
-            data={
-                "filename": backup_filename,
-                "path": str(backup_path),
-                "size": file_size,
-                "created_at": timestamp,
-            },
+            data=backup_data,
         )
     except Exception as e:
         return ResponseModel(success=False, msg=f"Backup failed: {str(e)}", data=None)
@@ -422,46 +453,15 @@ async def restore_backup(
         )
 
     try:
-        # Create a temporary copy of the uploaded file
-        temp_path = (
-            BACKUP_DIR / f"temp_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
-        )
-        ensure_backup_dir()
-
-        with open(temp_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-
-        # Validate it's a valid SQLite database
-        import sqlite3
-
-        try:
-            conn = sqlite3.connect(temp_path)
-            conn.execute("SELECT name FROM sqlite_master WHERE type='table';")
-            conn.close()
-        except sqlite3.DatabaseError:
-            temp_path.unlink(missing_ok=True)
-            return ResponseModel(
-                success=False, msg="Invalid SQLite database file", data=None
-            )
-
-        # Create a backup of current database before restoring
-        if DB_PATH.exists():
-            current_backup = (
-                BACKUP_DIR
-                / f"ov-panel_pre_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
-            )
-            shutil.copy2(DB_PATH, current_backup)
-
-        # Replace the current database
-        shutil.copy2(temp_path, DB_PATH)
-
-        # Clean up temp file
-        temp_path.unlink(missing_ok=True)
-
+        await run_in_threadpool(_restore_backup_file, file.file)
         return ResponseModel(
             success=True,
             msg="Database restored successfully. Please restart the panel.",
             data=None,
         )
     except Exception as e:
+        if isinstance(e, sqlite3.DatabaseError):
+            return ResponseModel(
+                success=False, msg="Invalid SQLite database file", data=None
+            )
         return ResponseModel(success=False, msg=f"Restore failed: {str(e)}", data=None)

@@ -5,7 +5,6 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from backend.operations.daily_checks import (
-    enforce_user_limits,
     get_online_user_names,
 )
 from backend.schema.output import ResponseModel, Users
@@ -108,7 +107,6 @@ async def update_user(
             await change_user_status_on_all_nodes(uuid, target_user.name, True, db)
         else:
             await change_user_status_on_all_nodes(uuid, target_user.name, False, db)
-    enforce_user_limits()
     return ResponseModel(success=True, msg="User updated successfully", data=result)
 
 

@@ -1,4 +1,7 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, Request, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -7,7 +10,6 @@ from backend.db.engine import get_db
 from backend.db import crud
 from backend.node.task import download_ovpn_client_from_node
 from backend.node.requests import NodeRequests
-
 
 templates = Jinja2Templates(directory="frontend/templates")
 router = APIRouter(prefix=f"/{config.SUBSCRIPTION_PATH}", tags=["Subscription"])
@@ -23,22 +25,26 @@ async def get_subscription(
     if not user:
         raise HTTPException(status_code=404)
     nodes = crud.get_all_nodes(db)
-    ovpn_download_links = {}
-    for node in nodes:
-        if not node.status:
-            continue
-        try:
-            status = NodeRequests(
-                address=node.address, port=node.port, api_key=node.key
-            ).check_node()
-        except Exception:
-            continue
-        if not status:
-            continue
+    active_nodes = [node for node in nodes if node.status]
+    semaphore = asyncio.Semaphore(10)
 
-        ovpn_download_links[node.name] = (
-            f"{request.base_url}{config.SUBSCRIPTION_PATH}/download/{uuid}/{node.name}"
-        )
+    async def check_node(node):
+        async with semaphore:
+            try:
+                return node, await run_in_threadpool(
+                    NodeRequests(
+                        address=node.address, port=node.port, api_key=node.key
+                    ).check_node
+                )
+            except Exception:
+                return node, False
+
+    node_statuses = await asyncio.gather(*(check_node(node) for node in active_nodes))
+    ovpn_download_links = {
+        node.name: f"{request.base_url}{config.SUBSCRIPTION_PATH}/download/{uuid}/{node.name}"
+        for node, status in node_statuses
+        if status
+    }
 
     return templates.TemplateResponse(
         "subscription.html",
