@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import apiClient from '../services/api';
 import AddNodeModal from '../components/AddNodeModal';
+import SetupNodeWizard from '../components/SetupNodeWizard';
 import EditNodeModal from '../components/EditNodeModal';
 import NodeTable from '../components/NodeTable';
 import NodeLogsModal from '../components/NodeLogsModal';
@@ -16,6 +17,7 @@ const NodeManagement = () => {
   const [nodes, setNodes] = useState([]);
   const [nodeInfo, setNodeInfo] = useState({});
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isSetupWizardOpen, setIsSetupWizardOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isLogsModalOpen, setIsLogsModalOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -131,6 +133,7 @@ const NodeManagement = () => {
 
   const handleNodeCreated = () => {
     setIsAddModalOpen(false);
+    setIsSetupWizardOpen(false);
     fetchNodes();
   };
 
@@ -162,10 +165,16 @@ const NodeManagement = () => {
           <h1 className="view-title">{t('nodeManagement')}</h1>
           <p className="view-subtitle">{t('nodesSubtitle')}</p>
         </div>
-        <button type="button" onClick={() => setIsAddModalOpen(true)} className="btn btn-primary">
-          <PlusIcon size={16} />
-          <span>{t('addNewNode')}</span>
-        </button>
+        <div className="node-header-actions">
+          <button type="button" onClick={() => setIsSetupWizardOpen(true)} className="btn btn-secondary">
+            <ServerIcon size={16} />
+            <span>{t('setupNodeTitle')}</span>
+          </button>
+          <button type="button" onClick={() => setIsAddModalOpen(true)} className="btn btn-primary">
+            <PlusIcon size={16} />
+            <span>{t('addNewNode')}</span>
+          </button>
+        </div>
       </div>
 
       <div className="kpi-strip summary cols-3" role="group" aria-label={t('nodeSummary')}>
@@ -219,6 +228,7 @@ const NodeManagement = () => {
       />
 
       {isAddModalOpen && <AddNodeModal onClose={() => setIsAddModalOpen(false)} onNodeCreated={handleNodeCreated} />}
+      {isSetupWizardOpen && <SetupNodeWizard onClose={() => setIsSetupWizardOpen(false)} onNodeCreated={handleNodeCreated} />}
       {isEditModalOpen && (
         <EditNodeModal node={selectedNode} onClose={() => setIsEditModalOpen(false)} onNodeUpdated={handleNodeUpdated} />
       )}
