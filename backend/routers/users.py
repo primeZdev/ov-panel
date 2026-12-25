@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -14,7 +14,7 @@ from backend.db import crud
 from backend.auth.auth import get_current_user
 from backend.node.task import (
     delete_user_on_all_nodes,
-    change_user_status_on_all_nodes,
+    sync_user_status_in_background,
 )
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -93,6 +93,7 @@ async def create_user(
 async def update_user(
     uuid: str,
     request: UpdateUser,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
@@ -104,9 +105,12 @@ async def update_user(
         if target_user.expiry_date >= datetime.today().date() and (
             target_user.total is None or target_user.total > used
         ):
-            await change_user_status_on_all_nodes(uuid, target_user.name, True, db)
+            status = True
         else:
-            await change_user_status_on_all_nodes(uuid, target_user.name, False, db)
+            status = False
+        background_tasks.add_task(
+            sync_user_status_in_background, uuid, target_user.name, status
+        )
     return ResponseModel(success=True, msg="User updated successfully", data=result)
 
 
@@ -114,6 +118,7 @@ async def update_user(
 async def change_user_status(
     uuid: str,
     request: UpdateUser,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
@@ -122,7 +127,11 @@ async def change_user_status(
     )
     if target_user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    await change_user_status_on_all_nodes(uuid, target_user.name, request.status, db)
+    if not crud.change_user_status(db, uuid, request.status):
+        raise HTTPException(status_code=500, detail="Could not update user status")
+    background_tasks.add_task(
+        sync_user_status_in_background, uuid, target_user.name, request.status
+    )
     return ResponseModel(success=True, msg="Changed user status successfully")
 
 

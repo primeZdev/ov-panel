@@ -9,6 +9,7 @@ from backend.schema._input import NodeCreate
 from .requests import NodeRequests
 from backend.db import crud
 from backend.db.models import Node
+from backend.db.engine import sessionLocal
 
 
 async def add_node_handler(request: NodeCreate, db: Session) -> bool:
@@ -152,8 +153,13 @@ async def create_user_on_all_nodes(name: str, db: Session):
 async def change_user_status_on_all_nodes(
     uuid: str, name: str, status: bool, db: Session
 ):
-    nodes = crud.get_all_nodes(db)
     crud.change_user_status(db, uuid, status)
+    await sync_user_status_on_nodes(name, status, db)
+
+
+async def sync_user_status_on_nodes(name: str, status: bool, db: Session):
+    """Propagate a persisted user status to node APIs."""
+    nodes = crud.get_all_nodes(db)
 
     async def change_on_node(node):
         node_request = NodeRequests(
@@ -174,6 +180,17 @@ async def change_user_status_on_all_nodes(
 
     semaphore = asyncio.Semaphore(10)
     await asyncio.gather(*(change_on_node(node) for node in nodes))
+
+
+def sync_user_status_in_background(uuid: str, name: str, status: bool) -> None:
+    """Synchronize a user's status after the API response using a fresh DB session."""
+    db = sessionLocal()
+    try:
+        asyncio.run(change_user_status_on_all_nodes(uuid, name, status, db))
+    except Exception:
+        logger.exception("Background node status synchronization failed for %s", name)
+    finally:
+        db.close()
 
 
 async def download_ovpn_client_from_node(

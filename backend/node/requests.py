@@ -1,3 +1,5 @@
+import time
+
 import requests
 from fastapi.responses import Response
 from backend.logger import logger
@@ -22,51 +24,125 @@ class NodeRequests:
         self.protocol = protocol
         self.ovpn_port = ovpn_port
         self.set_new_setting = set_new_setting
+        self.last_error = ""
+
+    @staticmethod
+    def _response_error(response: requests.Response) -> str:
+        try:
+            payload = response.json()
+        except Exception:
+            payload = None
+        if isinstance(payload, dict):
+            message = (
+                payload.get("detail") or payload.get("msg") or payload.get("message")
+            )
+            if message:
+                return f"HTTP {response.status_code}: {message}"
+        text = response.text.strip()
+        if text:
+            return f"HTTP {response.status_code}: {text[:300]}"
+        return f"HTTP {response.status_code}"
 
     def check_node(self) -> bool:
-        """Checks the node status and sets new settings if necesary."""
+        """Check node status using the request schema expected by OV-Node."""
         api = f"http://{self.address}/sync/status"
-        try:
-            data = {
-                "tunnel_address": self.tunnel_address,
-                "protocol": self.protocol,
-                "ovpn_port": self.ovpn_port,
-                "set_new_setting": self.set_new_setting,
-            }
-            response = requests.get(
-                api, headers=self.headers, json=data, timeout=(3, 5)
-            ).json()
-            if response.get("success"):
-                return True
-            else:
-                logger.error(f"Node {self.address} is not reachable")
-                return False
-        except Exception as e:
-            logger.error(f"Error checking node {self.address}: {e}")
-            return False
+        data = {
+            "tunnel_address": self.tunnel_address,
+            "protocol": self.protocol,
+            "ovpn_port": self.ovpn_port,
+            "set_new_setting": False,
+        }
+        for attempt in range(3):
+            try:
+                response = requests.get(
+                    api, headers=self.headers, json=data, timeout=(3, 30)
+                )
+                if response.status_code == 200:
+                    try:
+                        payload = response.json()
+                    except Exception:
+                        payload = None
+                    if isinstance(payload, dict) and payload.get("success"):
+                        self.last_error = ""
+                        return True
+                    self.last_error = self._response_error(response)
+                else:
+                    self.last_error = self._response_error(response)
+            except Exception as exc:
+                self.last_error = f"{type(exc).__name__}: {exc}"
+            if attempt < 2:
+                time.sleep(3)
+        logger.error("Node %s is not reachable: %s", self.address, self.last_error)
+        return False
 
     def get_node_info(self) -> dict:
         api = f"http://{self.address}/sync/status"
+        data = {
+            "tunnel_address": self.tunnel_address,
+            "protocol": self.protocol,
+            "ovpn_port": self.ovpn_port,
+            "set_new_setting": False,
+        }
         try:
-            data = {
-                "tunnel_address": self.tunnel_address,
-                "protocol": self.protocol,
-                "ovpn_port": self.ovpn_port,
-                "set_new_setting": self.set_new_setting,
-            }
             response = requests.get(
-                api, headers=self.headers, json=data, timeout=(3, 10)
-            ).json()
-            if response.get("success"):
-                return response.get("data")
+                api, headers=self.headers, json=data, timeout=(3, 30)
+            )
+            if response.status_code == 200:
+                payload = response.json()
+                if payload.get("success"):
+                    return payload.get("data")
+                self.last_error = self._response_error(response)
             else:
-                logger.error(
-                    f"Failed to get node info on {self.address}: {response.get('msg')}"
+                self.last_error = self._response_error(response)
+        except Exception as exc:
+            self.last_error = f"{type(exc).__name__}: {exc}"
+        logger.error("Failed to get node info on %s: %s", self.address, self.last_error)
+        return False
+
+    def apply_settings(self) -> bool:
+        """Apply OpenVPN settings through the authenticated node API."""
+        api = f"http://{self.address}/sync/settings"
+        data = {
+            "tunnel_address": self.tunnel_address,
+            "protocol": self.protocol,
+            "ovpn_port": self.ovpn_port,
+            "set_new_setting": self.set_new_setting,
+        }
+        for attempt in range(3):
+            try:
+                response = requests.post(
+                    api, headers=self.headers, json=data, timeout=(3, 60)
                 )
-                return False
-        except Exception as e:
-            logger.error(f"Error getting node info on {self.address}: {e}")
-            return False
+                if response.status_code in (404, 405):
+                    status_api = f"http://{self.address}/sync/status"
+                    response = requests.get(
+                        status_api,
+                        headers=self.headers,
+                        json=data,
+                        timeout=(3, 60),
+                    )
+                if response.status_code == 200:
+                    try:
+                        payload = response.json()
+                    except Exception:
+                        payload = None
+                    if isinstance(payload, dict) and payload.get("success"):
+                        self.last_error = ""
+                        return True
+                    self.last_error = self._response_error(response)
+                else:
+                    self.last_error = self._response_error(response)
+            except Exception as exc:
+                self.last_error = f"{type(exc).__name__}: {exc}"
+            logger.warning(
+                "Failed to apply OpenVPN settings on node %s (attempt %s/3): %s",
+                self.address,
+                attempt + 1,
+                self.last_error,
+            )
+            if attempt < 2:
+                time.sleep(3)
+        return False
 
     def create_user(self, name: str) -> bool:
         api = f"http://{self.address}/sync/user"

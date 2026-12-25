@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from datetime import date
 from typing import Optional
 
@@ -28,6 +28,25 @@ class NodeCreate(BaseModel):
     key: str = Field(min_length=10, max_length=40)
     status: bool = Field(default=True)
     set_new_setting: bool = Field(default=False)
+
+
+class NodeSetupInspect(BaseModel):
+    host: str = Field(min_length=1, max_length=253)
+    ssh_port: int = Field(default=22, ge=1, le=65535)
+
+
+class NodeSetupStart(NodeSetupInspect):
+    username: str = Field(min_length=1, max_length=64)
+    password: SecretStr
+    expected_fingerprint: str = Field(min_length=50, max_length=55)
+    node_api_port: int = Field(default=9090, ge=1, le=65535)
+
+
+class NodeSetupFinish(BaseModel):
+    name: str = Field(min_length=1, max_length=10)
+    protocol: str = Field(pattern="^(tcp|udp)$")
+    ovpn_port: int = Field(ge=1, le=65535)
+    tunnel_address: Optional[str] = Field(default=None, max_length=253)
 
 
 class AdminCreate(BaseModel):
