@@ -8,7 +8,7 @@ import Pagination from '../components/Pagination';
 import { useTranslation } from 'react-i18next';
 import { useConfirm } from '../components/ui/feedback-context';
 import { useToast } from '../components/ui/feedback-context';
-import { PlusIcon, SearchIcon, UsersIcon, CheckCircleIcon, XCircleIcon } from '../components/ui/Icons';
+import { PlusIcon, SearchIcon, UsersIcon, CheckCircleIcon, XCircleIcon, ActivityIcon } from '../components/ui/Icons';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -58,7 +58,13 @@ const UserManagement = () => {
 
   const userStats = useMemo(() => {
     const activeUsersCount = users.filter((user) => user.is_active).length;
-    return { total: users.length, active: activeUsersCount, inactive: users.length - activeUsersCount };
+    const onlineUsersCount = users.filter((user) => user.is_online).length;
+    return {
+      total: users.length,
+      active: activeUsersCount,
+      inactive: users.length - activeUsersCount,
+      online: onlineUsersCount,
+    };
   }, [users]);
 
   const filteredUsers = useMemo(
@@ -193,7 +199,7 @@ const UserManagement = () => {
         </button>
       </div>
 
-      <div className="kpi-strip summary cols-3" role="group" aria-label={t('userSummary')}>
+      <div className="kpi-strip summary cols-4" role="group" aria-label={t('userSummary')}>
         <div className="kpi" data-tone="accent">
           <span className="kpi-icon-box"><UsersIcon size={18} /></span>
           <div className="kpi-body">
@@ -213,6 +219,13 @@ const UserManagement = () => {
           <div className="kpi-body">
             <span className="kpi-label">{t('inactiveUsers')}</span>
             <span className="kpi-number">{userStats.inactive}</span>
+          </div>
+        </div>
+        <div className="kpi" data-tone="success">
+          <span className="kpi-icon-box"><ActivityIcon size={18} /></span>
+          <div className="kpi-body">
+            <span className="kpi-label">{t('onlineUsers')}</span>
+            <span className="kpi-number">{userStats.online}</span>
           </div>
         </div>
       </div>

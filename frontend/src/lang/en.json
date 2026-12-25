@@ -26,6 +26,7 @@
     "addNewNode": "Add New Node",
     "activeUsers": "Active Users",
     "inactiveUsers": "Inactive Users",
+    "onlineUsers": "Online Users",
     "nodesTotal": "Total Nodes",
     "nodesActive": "Active Nodes",
     "nodesInactive": "Inactive Nodes",
