@@ -22,6 +22,7 @@ const NavItem = ({ to, end, icon, label }) => (
 const Sidebar = () => {
   const { t } = useTranslation();
   const { userRole } = useAuth();
+  const panelVersion = import.meta.env.VITE_APP_VERSION;
 
   return (
     <aside className="sidebar">
@@ -48,7 +49,7 @@ const Sidebar = () => {
 
       <div className="sidebar-footer">
         <span className="sidebar-footer-label">{t('panelVersion')}</span>
-        <span className="sidebar-footer-version">v1.14.0</span>
+        <span className="sidebar-footer-version">v{panelVersion}</span>
       </div>
     </aside>
   );
