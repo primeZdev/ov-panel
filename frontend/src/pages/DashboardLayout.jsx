@@ -10,6 +10,7 @@ import { Brand } from '../components/ui/Brand';
 import {
   LogoutIcon,
   RefreshIcon,
+  MenuIcon,
   GithubIcon,
   TelegramIcon,
   LanguageIcon,
@@ -25,6 +26,7 @@ const DashboardLayout = () => {
   const { t, i18n } = useTranslation();
   const [updateInfo, setUpdateInfo] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleRefresh = () => {
     window.location.reload();
@@ -33,6 +35,7 @@ const DashboardLayout = () => {
   const changeLanguage = () => {
     const newLang = i18n.language === 'en' ? 'fa' : 'en';
     i18n.changeLanguage(newLang);
+    setMobileMenuOpen(false);
   };
 
   const checkForUpdate = async () => {
@@ -70,15 +73,36 @@ const DashboardLayout = () => {
           <div className="header-logo-container">
             <Brand compact />
           </div>
+          <button
+            type="button"
+            className={`mobile-menu-toggle ${mobileMenuOpen ? 'is-open' : ''}`}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-label={mobileMenuOpen ? t('closeMenu') : t('openMenu')}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-header-menu"
+          >
+            <MenuIcon size={21} />
+          </button>
           <div className="header-actions">
-            <a href="https://t.me/primezdev" target="_blank" rel="noopener noreferrer" className="action-btn header-link" title="Telegram">
+            <a href="https://t.me/primezdev" target="_blank" rel="noopener noreferrer" className="action-btn header-link header-resource-link" title="Telegram">
               <TelegramIcon size={18} />
             </a>
-            <a href="https://github.com/primeZdev/ov-panel" target="_blank" rel="noopener noreferrer" className="action-btn header-link" title="GitHub">
+            <a href="https://github.com/primeZdev/ov-panel" target="_blank" rel="noopener noreferrer" className="action-btn header-link header-resource-link" title="GitHub">
               <GithubIcon size={18} />
             </a>
-            <a href="https://primezdev.github.io/ov-doc/" target="_blank" rel="noopener noreferrer" className="action-btn header-link" title={t('documentation')}>
+            <a href="https://primezdev.github.io/ov-doc/" target="_blank" rel="noopener noreferrer" className="action-btn header-link header-resource-link" title={t('documentation')}>
               <DocsIcon size={18} />
+            </a>
+            <a
+              href="https://nowpayments.io/donation/primeZdev"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="donation-link"
+              title={t('donate')}
+              aria-label={t('donate')}
+            >
+              <span className="donation-heart" aria-hidden="true">♥</span>
+              <span className="donation-label">{t('donate')}</span>
             </a>
             <span className="header-divider header-link" aria-hidden="true" />
             <button
@@ -98,6 +122,30 @@ const DashboardLayout = () => {
               <span className="logout-text">{t('logout')}</span>
             </button>
           </div>
+          {mobileMenuOpen && (
+            <nav id="mobile-header-menu" className="mobile-header-menu" aria-label={t('headerMenu')}>
+              <a href="https://nowpayments.io/donation/primeZdev" target="_blank" rel="noopener noreferrer" className="mobile-menu-item donation-menu-item" style={{ '--menu-index': 0 }} onClick={() => setMobileMenuOpen(false)}>
+                <span className="mobile-menu-icon donation-menu-icon"><span aria-hidden="true">♥</span></span>
+                <span>{t('donate')}</span>
+              </a>
+              <button type="button" className="mobile-menu-item" style={{ '--menu-index': 1 }} onClick={changeLanguage}>
+                <span className="mobile-menu-icon"><LanguageIcon size={19} /></span>
+                <span>{t('changeLanguage')}</span>
+              </button>
+              <a href="https://t.me/primezdev" target="_blank" rel="noopener noreferrer" className="mobile-menu-item" style={{ '--menu-index': 2 }} onClick={() => setMobileMenuOpen(false)}>
+                <span className="mobile-menu-icon"><TelegramIcon size={19} /></span>
+                <span>Telegram</span>
+              </a>
+              <a href="https://github.com/primeZdev/ov-panel" target="_blank" rel="noopener noreferrer" className="mobile-menu-item" style={{ '--menu-index': 3 }} onClick={() => setMobileMenuOpen(false)}>
+                <span className="mobile-menu-icon"><GithubIcon size={19} /></span>
+                <span>GitHub</span>
+              </a>
+              <a href="https://primezdev.github.io/ov-doc/" target="_blank" rel="noopener noreferrer" className="mobile-menu-item" style={{ '--menu-index': 4 }} onClick={() => setMobileMenuOpen(false)}>
+                <span className="mobile-menu-icon"><DocsIcon size={19} /></span>
+                <span>{t('documentation')}</span>
+              </a>
+            </nav>
+          )}
         </header>
         <main className="main-content">
           <Outlet />

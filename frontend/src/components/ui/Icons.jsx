@@ -55,6 +55,7 @@ import {
   LuArrowLeft,
   LuSettings,
   LuSave,
+  LuMenu,
 } from 'react-icons/lu';
 
 export {
@@ -112,4 +113,5 @@ export {
   LuArrowLeft as ArrowLeftIcon,
   LuSettings as SettingsIcon,
   LuSave as SaveIcon,
+  LuMenu as MenuIcon,
 };
