@@ -7,7 +7,7 @@
 
 /* --------------------------------------------------------------------------
    Fonts (self-hosted, so the panel keeps its voice even without Google Fonts)
-   Vazirmatn — Latin + Persian UI face, four weights per subset.
+  Dastkhat Bar — primary UI face, with Vazirmatn as a glyph fallback.
    -------------------------------------------------------------------------- */
 /* arabic */
 @font-face {
@@ -195,7 +195,7 @@
   --mark-white: #ffffff;
 
   /* --- type ------------------------------------------------------------- */
-  --font-ui: 'Vazirmatn', 'Nunito', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  --font-ui: 'Dastkhat Bar', 'Vazirmatn', 'Nunito', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
   --font-brand: 'Dastkhat Bar', 'Vazirmatn', Tahoma, sans-serif;
 
