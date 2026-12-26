@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import BigInteger
+from sqlalchemy import BigInteger, DateTime, JSON
 from .engine import Base
-from datetime import date
+from datetime import date, datetime
 
 
 class User(Base):
@@ -48,6 +48,10 @@ class Node(Base):
     port: Mapped[int] = mapped_column()
     key: Mapped[str] = mapped_column(nullable=False)
     status: Mapped[bool] = mapped_column(default=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    health_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class Settings(Base):

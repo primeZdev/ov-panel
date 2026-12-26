@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
@@ -10,6 +11,7 @@ from .requests import NodeRequests
 from backend.db import crud
 from backend.db.models import Node
 from backend.db.engine import sessionLocal
+from backend.node.health import is_node_online
 
 
 async def add_node_handler(request: NodeCreate, db: Session) -> bool:
@@ -54,6 +56,10 @@ async def update_node_handler(node_id: int, request: NodeCreate, db: Session) ->
     synchronized = await run_in_threadpool(synchronized.check_node)
 
     if synchronized:
+        node = crud.get_node_by_id(db, node_id)
+        if node and request.status:
+            node.last_seen_at = datetime.now(timezone.utc)
+            db.commit()
         logger.info(f"Node updated successfully: {request.address}:{request.port}")
     else:
         logger.warning(
@@ -79,6 +85,7 @@ async def list_nodes_handler(db: Session) -> list:
     nodes_list = []
     nodes = crud.get_all_nodes(db)
     for node in nodes:
+        online = is_node_online(node)
         node_info = {
             "id": node.id,
             "name": node.name,
@@ -88,39 +95,50 @@ async def list_nodes_handler(db: Session) -> list:
             "protocol": node.protocol,
             "port": node.port,
             "status": "active" if node.status else "inactive",
+            "health_status": (
+                "disabled" if not node.status else "online" if online else "offline"
+            ),
+            "last_seen_at": (
+                node.last_seen_at.isoformat() if node.last_seen_at else None
+            ),
+            "node_info": node.health_data or {} if online else {},
         }
         nodes_list.append(node_info)
     return nodes_list
 
 
-async def get_node_status_handler(node_id: int, db: Session):
-    """Get the status of an enabled node."""
+async def get_node_status_handler(node_id: int, db: Session, check: bool = False):
+    """Return cached reachability, optionally performing one short manual probe."""
     node = crud.get_node_by_id(db, node_id)
-    if node:
-        if not node.status:
-            return {
-                "address": node.address,
-                "port": node.port,
-                "status": "inactive",
-                "node_info": {},
-            }
-
+    if node and node.status and check:
         node_requests = NodeRequests(
-            address=node.address, port=node.port, api_key=node.key
+            address=node.address,
+            port=node.port,
+            api_key=node.key,
+            tunnel_address=node.tunnel_address or "ovpanel.com",
+            protocol=node.protocol,
+            ovpn_port=node.ovpn_port,
         )
-        node_status = await run_in_threadpool(node_requests.get_node_info)
-        if not node_status:
-            return {
-                "address": node.address,
-                "port": node.port,
-                "status": "inactive",
-                "node_info": {},
-            }
+        node_status = await run_in_threadpool(node_requests.get_health_data)
+        if node_status is not None:
+            node.last_seen_at = datetime.now(timezone.utc)
+            node.health_data = node_status
+            db.commit()
+    if node:
+        health_status = (
+            "disabled"
+            if not node.status
+            else "online" if is_node_online(node) else "offline"
+        )
         return {
             "address": node.address,
             "port": node.port,
-            "status": "active",
-            "node_info": node_status,
+            "status": "active" if health_status == "online" else health_status,
+            "health_status": health_status,
+            "last_seen_at": (
+                node.last_seen_at.isoformat() if node.last_seen_at else None
+            ),
+            "node_info": node.health_data or {} if health_status == "online" else {},
         }
     return None
 
@@ -199,7 +217,7 @@ async def download_ovpn_client_from_node(
     """Download an OVPN client from an enabled node."""
     node = crud.get_node_by_id(db, node_id)
     user = crud.get_user_by_uuid(db, uuid)
-    if not node or not node.status or not user:
+    if not node or not is_node_online(node) or not user:
         return None
 
     node_requests = NodeRequests(address=node.address, port=node.port, api_key=node.key)

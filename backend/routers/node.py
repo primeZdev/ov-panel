@@ -194,13 +194,14 @@ async def update_node(
 @router.get("/{node_id}/status/", response_model=ResponseModel)
 async def get_node_status(
     node_id: int,
+    check: bool = False,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
     if user["type"] != "main_admin":
         return ResponseModel(success=False, msg="Unauthorized access", data=None)
 
-    node_status = await get_node_status_handler(node_id, db)
+    node_status = await get_node_status_handler(node_id, db, check=check)
     return ResponseModel(
         success=True,
         msg="Node status retrieved successfully",

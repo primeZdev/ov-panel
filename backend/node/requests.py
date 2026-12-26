@@ -75,6 +75,30 @@ class NodeRequests:
         logger.error("Node %s is not reachable: %s", self.address, self.last_error)
         return False
 
+    def get_health_data(self) -> dict | None:
+        """Perform one short-timeout health probe and return the node's status data."""
+        api = f"http://{self.address}/sync/status"
+        data = {
+            "tunnel_address": self.tunnel_address,
+            "protocol": self.protocol,
+            "ovpn_port": self.ovpn_port,
+            "set_new_setting": False,
+        }
+        try:
+            response = requests.get(
+                api, headers=self.headers, json=data, timeout=(2, 4)
+            )
+            if response.status_code == 200:
+                payload = response.json()
+                if isinstance(payload, dict) and payload.get("success"):
+                    self.last_error = ""
+                    return payload.get("data") or {}
+            self.last_error = self._response_error(response)
+        except Exception as exc:
+            self.last_error = f"{type(exc).__name__}: {exc}"
+        logger.warning("Node %s health probe failed: %s", self.address, self.last_error)
+        return None
+
     def get_node_info(self) -> dict:
         api = f"http://{self.address}/sync/status"
         data = {
