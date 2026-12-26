@@ -123,7 +123,7 @@ const NodeManagement = () => {
 
   const handleCheckStatus = async (nodeId) => {
     try {
-      const response = await apiClient.get(`/nodes/${nodeId}/status/`);
+      const response = await apiClient.get(`/nodes/${nodeId}/status/?check=true`);
       toast.info(response.data.msg || t('statusCheckComplete'));
       fetchNodes();
     } catch {

@@ -47,6 +47,13 @@ const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, o
       {nodes.map((node) => {
         const info = nodeInfo[node.id] || {};
         const isActive = info.status === 'active' || info.status === true;
+        const isOffline = info.health_status === 'offline' || info.status === 'offline';
+        const statusClass = isActive ? 'active' : isOffline ? 'offline' : 'inactive';
+        const statusLabel = isActive
+          ? t('status_active')
+          : isOffline
+            ? t('node_status_offline')
+            : t('status_inactive');
         const cpu = info.cpu_usage !== undefined ? Number(info.cpu_usage) : null;
         const memory = info.memory_usage !== undefined ? Number(info.memory_usage) : null;
 
@@ -56,8 +63,8 @@ const NodeTable = ({ nodes, isLoading, nodeInfo = {}, onDelete, onCheckStatus, o
               <div className="entity-avatar node-avatar"><ServerIcon size={18} /></div>
               <div className="entity-heading">
                 <h3>{node.name}</h3>
-                <span className={`entity-status status-${isActive ? 'active' : 'inactive'}`}>
-                  {isActive ? t('status_active') : t('status_inactive')}
+                <span className={`entity-status status-${statusClass}`}>
+                  {statusLabel}
                 </span>
               </div>
             </div>

@@ -45,6 +45,7 @@
     "th_protocol": "پروتکل",
     "status_active": "فعال",
     "status_inactive": "غیرفعال",
+    "node_status_offline": "از دسترس خارج شده",
     "downloadButton": "دانلود",
     "deleteButton": "حذف",
     "editButton": "ویرایش",

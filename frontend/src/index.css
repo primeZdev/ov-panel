@@ -1939,6 +1939,12 @@ main {
   font-weight: 700;
 }
 
+.status-offline {
+  color: var(--warning);
+  background: var(--warning-wash);
+  font-weight: 700;
+}
+
 .entity-role {
   display: inline-flex;
   align-items: center;

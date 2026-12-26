@@ -45,6 +45,7 @@
     "th_protocol": "Protocol",
     "status_active": "Active",
     "status_inactive": "Inactive",
+    "node_status_offline": "Offline",
     "downloadButton": "Download",
     "deleteButton": "Delete",
     "editButton": "Edit",
