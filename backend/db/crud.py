@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from fastapi import HTTPException
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from backend.auth.hash import hash_password
@@ -310,6 +310,7 @@ def create_node(db: Session, request: NodeCreate):
         port=request.port,
         key=request.key,
         status=request.status,
+        last_seen_at=datetime.now(timezone.utc) if request.status else None,
     )
 
     db.add(new_node)
@@ -323,6 +324,11 @@ def update_node(db: Session, node_id: int, request: NodeCreate):
     if not node:
         raise HTTPException(status_code=404, detail="Node not found")
 
+    connection_changed = (
+        node.address != request.address
+        or node.port != request.port
+        or node.key != request.key
+    )
     node.name = request.name
     node.address = request.address
     node.tunnel_address = request.tunnel_address
@@ -331,6 +337,9 @@ def update_node(db: Session, node_id: int, request: NodeCreate):
     node.port = request.port
     node.key = request.key
     node.status = request.status
+    if connection_changed or not request.status:
+        node.last_seen_at = None
+        node.health_data = None
     db.commit()
     db.refresh(node)
     return node
