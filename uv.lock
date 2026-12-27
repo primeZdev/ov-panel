@@ -489,7 +489,7 @@ wheels = [
 
 [[package]]
 name = "ov-panel"
-version = "1.16.5"
+version = "1.18.8"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
